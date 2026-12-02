@@ -83,10 +83,8 @@ token="$(hcurl -f "${issuer}/protocol/openid-connect/token" \
 if [ -n "${token}" ]; then
   pass "token for alice@leiden.test (potj-mcp-test)"
   claims="$(jwt_payload "${token}")"
-  if printf '%s' "${claims}" | jq -e '
-      (.organization | if type == "string" then [.] elif type == "object" then keys else . end)
-      | index("leiden") != null' >/dev/null; then
-    pass "organization claim contains leiden"
+  if printf '%s' "${claims}" | jq -e '.organization == "leiden"' >/dev/null; then
+    pass "organization claim is the string \"leiden\""
   else
     fail "organization claim: $(printf '%s' "${claims}" | jq -c .organization)"
   fi

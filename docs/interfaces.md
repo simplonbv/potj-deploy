@@ -83,9 +83,9 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
 - Keycloak Organizations enabled; one organization per municipality, alias =
   slug. Default client scope `organization` so ID token, access token and
   UserInfo carry the `organization` claim.
-- Consumers accept the `organization` claim as: a string; a list of strings;
-  or an object whose keys are aliases. It must resolve to exactly one slug,
-  otherwise the sign-in / request is refused.
+- The `organization` claim is a plain string holding the slug (the
+  organization mapper is single valued, without attributes or ids).
+  Consumers refuse any other shape.
 - Client scope `prompt:read` (optional scope) with an audience mapper adding
   `prompt-gallery-api` to access tokens.
 - Local test client `potj-mcp-test`: public, direct access grants on, scopes

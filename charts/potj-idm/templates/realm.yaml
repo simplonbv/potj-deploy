@@ -39,6 +39,9 @@ prompt:read can be requested. */}}
 {{- $_ := set $realm "defaultOptionalClientScopes" (list "offline_access" "address" "phone" "microprofile-jwt" $r.mcp.scope) }}
 
 {{- /* Client scopes */}}
+{{- /* The organization claim is a plain string (the hub slug): kik-oidc and
+gomcp accept nothing else. Keep the mapper single valued and without
+organization attributes or ids, which would turn it into a list or object. */}}
 {{- $orgScope := dict
   "name" "organization"
   "description" "Organization membership (the municipality's hub slug)"
@@ -51,7 +54,7 @@ prompt:read can be requested. */}}
     "consentRequired" false
     "config" (dict
       "claim.name" "organization"
-      "multivalued" "true"
+      "multivalued" "false"
       "jsonType.label" "String"
       "id.token.claim" "true"
       "access.token.claim" "true"

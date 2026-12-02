@@ -544,7 +544,7 @@ claim.
 | | One realm + Organizations | Realm per municipality (ADR-001) |
 | --- | --- | --- |
 | Issuer | One: `auth.<domain>/realms/potj` | One per municipality: `auth.<domain>/realms/<slug>` |
-| kik-oidc | Works as is (one client); claim mapper or small change, because Keycloak's `organization` claim is a list | Multi-issuer: pick the realm before sign-in (hub in the URL or a chooser), one client per realm |
+| kik-oidc | Works as is (one client); with the organization mapper configured to emit a plain string | Multi-issuer: pick the realm before sign-in (hub in the URL or a chooser), one client per realm |
 | gomcp | Works as is (one issuer, one JWKS) | Accept a list of issuers, JWKS per realm, organization from the issuer |
 | MCP discovery | One protected-resource document, one authorization server, one DCR endpoint | One authorization server per realm, so an MCP URL per municipality (`mcp.<domain>/<slug>/mcp`) |
 | Isolation | Shared realm settings, separated by organization | Full: own settings, keys, sessions, admins per realm |
@@ -596,7 +596,7 @@ a small admin-API script in the same Job.
 | prompts-on-the-job | Publish images to ghcr.io from CI | Production pulls |
 | kik-os | Liveness endpoint `/livez` (no host check, auth, hub or database); `/healthz` stays readiness | Probes |
 | kik-oidc | Switch to turn off creating hubs on sign-in (`KIK_OIDC_CREATE_HUBS=no`), with a clear "not yet available" page | Hubs come from code, §4.7 |
-| kik-oidc | Accept Keycloak's `organization` claim as a list (or rely on a mapper that emits a string) | Keycloak Organizations, §6.4 |
+| kik-oidc | The `organization` claim stays a plain string; Keycloak's organization mapper is single valued | Keycloak Organizations, §6.4 |
 | prompts-on-the-job | `potj_hubs_sync`: idempotent create/migrate/deactivate of hubs from a list (PotJ-specific, so not in kik-os) | §4.7, §6.4 |
 | kik-os | Entrypoint/settings for separate admin and app credentials (`KIK_DATABASE_*` for the app, admin credentials only in Jobs) | Three roles, §5.3 |
 | prompts-on-the-job | `ENV KIK_TENANCY=schemas` in the Containerfile | Tenancy is a property of the image, §4.1 |
