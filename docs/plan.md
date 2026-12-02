@@ -280,9 +280,9 @@ Hubs, and with them their schemas, exist only through the municipality list
   hub is refused with a clear "your organisation is not yet available" page.
   This also means the web pods never need DDL rights.
 - The setup Job (§4.3) runs a new idempotent `potj_hubs_sync` command (in
-  prompts-on-the-job) against the list: create missing hubs, create and migrate their
-  schemas, update names, deactivate hubs that are no longer listed. It never
-  drops a schema.
+  prompts-on-the-job) against the list: create missing hubs, create and
+  migrate their schemas, update names, deactivate hubs that are no longer
+  listed. It never drops a schema.
 - Onboarding a municipality is therefore: change the list, `helm upgrade`
   (§6.4). The `pre-upgrade` hook provisions the hub before the new pods
   start.
