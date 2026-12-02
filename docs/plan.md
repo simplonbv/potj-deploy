@@ -151,7 +151,7 @@ Replaces compose's `setup` service. Runs as the **admin role** (§5.3), in
 this order:
 
 1. `migrate` (the central `public` schema);
-2. `kik_hubs_sync` with the municipality list (§4.7): creates new hubs and
+2. `potj_hubs_sync` with the municipality list (§4.7): creates new hubs and
    their schemas, migrates every hub schema, deactivates removed hubs;
 3. grants `USAGE` on every hub schema to `potj_app` and `potj_mcp` (§5.4);
 4. `kik_setup` for the first administrator and the language model. Its hub
@@ -279,8 +279,8 @@ Hubs, and with them their schemas, exist only through the municipality list
   this off (`KIK_OIDC_CREATE_HUBS=no`). A sign-in for an unknown or inactive
   hub is refused with a clear "your organisation is not yet available" page.
   This also means the web pods never need DDL rights.
-- The setup Job (§4.3) runs a new idempotent `kik_hubs_sync` command (in
-  kik-os) against the list: create missing hubs, create and migrate their
+- The setup Job (§4.3) runs a new idempotent `potj_hubs_sync` command (in
+  prompts-on-the-job) against the list: create missing hubs, create and migrate their
   schemas, update names, deactivate hubs that are no longer listed. It never
   drops a schema.
 - Onboarding a municipality is therefore: change the list, `helm upgrade`
@@ -380,14 +380,14 @@ runs the web pods as `potj_app` to catch this.
 Default privileges cover tables, not the schema itself: a hub schema also
 needs `USAGE` for `potj_app` and `potj_mcp`. Because every hub schema is
 created by the setup Job (§4.7), the same Job grants it, right after
-`kik_hubs_sync`:
+`potj_hubs_sync`:
 
 ```sql
 -- for every hub schema; potj_admin owns it, so no extra rights are needed
 GRANT USAGE ON SCHEMA "<hub schema>" TO potj_app, potj_mcp;
 ```
 
-The list of schemas comes from the hub table (`kik_hubs_sync` can print
+The list of schemas comes from the hub table (`potj_hubs_sync` can print
 them, or take `--grant-usage-to potj_app,potj_mcp`). The step is
 idempotent and covers all hubs on every run, so a missed grant heals on the
 next upgrade. No event trigger is needed, so no superuser is needed for it
@@ -594,10 +594,10 @@ a small admin-API script in the same Job.
 | gomcp | Implement `SearchPrompts`, complete `GetPromptByID` | Currently stubs |
 | prompts-on-the-job | Entrypoint: setup without `collectstatic --clear`; assets image on an unprivileged port | Kubernetes, `restricted` pod security |
 | prompts-on-the-job | Publish images to ghcr.io from CI | Production pulls |
-| kik-os | Health endpoint (`/healthz`, no auth, no hub) | Probes; `KIK_EXTRA_OPEN_PATHS` can open it |
+| kik-os | Liveness endpoint `/livez` (no host check, auth, hub or database); `/healthz` stays readiness | Probes |
 | kik-oidc | Switch to turn off creating hubs on sign-in (`KIK_OIDC_CREATE_HUBS=no`), with a clear "not yet available" page | Hubs come from code, §4.7 |
 | kik-oidc | Accept Keycloak's `organization` claim as a list (or rely on a mapper that emits a string) | Keycloak Organizations, §6.4 |
-| kik-os | `kik_hubs_sync`: idempotent create/migrate/deactivate of hubs from a list | §4.7, §6.4 |
+| prompts-on-the-job | `potj_hubs_sync`: idempotent create/migrate/deactivate of hubs from a list (PotJ-specific, so not in kik-os) | §4.7, §6.4 |
 | kik-os | Entrypoint/settings for separate admin and app credentials (`KIK_DATABASE_*` for the app, admin credentials only in Jobs) | Three roles, §5.3 |
 | prompts-on-the-job | `ENV KIK_TENANCY=schemas` in the Containerfile | Tenancy is a property of the image, §4.1 |
 | haven-container | Gateway API CRDs (standard channel), Traefik's `kubernetesGateway` provider and GatewayClass, cert-manager `enableGatewayAPI` | §4.6 |
@@ -614,7 +614,7 @@ Decided in review (2026-12-02):
 | 2 | IdM | Our own Keycloak on `auth.<domain>`; admin console on the internet for a small group of admins (§6.2) |
 | 3 | Postgres storage | SeaweedFS locally; platform-provided storage class in production (§5.2) |
 | 4 | MCP database | Read replica by default; `primary` configurable for test/production (§5.5) |
-| 5 | Grants on hub schemas | Granted by the setup Job after `kik_hubs_sync`; no event trigger, because all schemas are created by code (§5.4) |
+| 5 | Grants on hub schemas | Granted by the setup Job after `potj_hubs_sync`; no event trigger, because all schemas are created by code (§5.4) |
 | 6 | Roles | Three roles: admin (setup/migrations), app (read/write), MCP (read-only) (§5.3) |
 | 7 | Media | RWX volume |
 | 8 | Tenancy | `KIK_TENANCY` is set in the image, not per deployment (§4.1) |
@@ -654,7 +654,7 @@ Still open:
    component, route on `mcp.`, audience/scope in Keycloak; verify with an
    MCP client (token via DCR, `prompt_get` against a seeded prompt).
 5. **Onboarding as code**: municipality list and its validation, Keycloak
-   generation, `kik_hubs_sync` and hub grants in the setup Job, kik-oidc
+   generation, `potj_hubs_sync` and hub grants in the setup Job, kik-oidc
    without runtime
    hub creation, web pods without DDL rights; onboard the two local test
    municipalities from the list.

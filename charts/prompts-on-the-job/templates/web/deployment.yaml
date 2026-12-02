@@ -1,6 +1,10 @@
 {{- $fullname := include "potj.fullname" . }}
 {{- $w := .Values.web }}
-{{- $probe := dict "path" "/healthz" "port" "http" "httpHeaders" (list (dict "name" "Host" "value" (include "potj.wwwHost" .)) (dict "name" "X-Forwarded-Proto" "value" "https")) }}
+{{- /* Liveness (and startup): /livez, the process answers; no host check or
+       database, so a database outage never restarts the pods. Readiness:
+       /healthz, which queries the database and needs an allowed Host. */}}
+{{- $live := dict "path" "/livez" "port" "http" }}
+{{- $ready := dict "path" "/healthz" "port" "http" "httpHeaders" (list (dict "name" "Host" "value" (include "potj.wwwHost" .)) (dict "name" "X-Forwarded-Proto" "value" "https")) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,14 +43,14 @@ spec:
             - name: http
               containerPort: 8000
           startupProbe:
-            httpGet: {{ toJson $probe }}
+            httpGet: {{ toJson $live }}
             periodSeconds: {{ $w.probes.startup.periodSeconds }}
             failureThreshold: {{ $w.probes.startup.failureThreshold }}
           readinessProbe:
-            httpGet: {{ toJson $probe }}
+            httpGet: {{ toJson $ready }}
             periodSeconds: {{ $w.probes.readiness.periodSeconds }}
           livenessProbe:
-            httpGet: {{ toJson $probe }}
+            httpGet: {{ toJson $live }}
             periodSeconds: {{ $w.probes.liveness.periodSeconds }}
             failureThreshold: {{ $w.probes.liveness.failureThreshold }}
           securityContext:

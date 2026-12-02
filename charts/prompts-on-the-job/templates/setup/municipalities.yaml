@@ -12,7 +12,7 @@
 {{- end }}
 {{- $slugs = append $slugs $schema }}
 {{- end }}
-# The municipality list for kik_hubs_sync. A hook resource, so the
+# The municipality list for potj_hubs_sync. A hook resource, so the
 # pre-upgrade setup Job sees the new list (normal resources are only
 # updated after pre-upgrade hooks).
 apiVersion: v1

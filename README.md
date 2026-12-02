@@ -128,7 +128,7 @@ in a pod use `--connect-to ::traefik-cluster.haven.svc.cluster.local:`.
   (SELECT) on `public` and every `org_*` schema. It uses the CNPG superuser
   (CNPG mode) or the admin role (external mode).
 - The **setup** Job (weight 0) runs `k8s-setup` as `potj_admin`: migrate,
-  `kik_hubs_sync` with the municipality list (and `USAGE` grants on the hub
+  `potj_hubs_sync` with the municipality list (and `USAGE` grants on the hub
   schemas), `kik_setup`. The list is a hook ConfigMap, so a `pre-upgrade`
   run sees the new list.
 - Web and MCP pods have a `wait-migrations` init container (as `potj_app`

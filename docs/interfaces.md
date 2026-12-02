@@ -28,7 +28,7 @@ Entrypoint commands (`container/entrypoint.sh`):
 | Command | Does | Runs as DB role |
 | --- | --- | --- |
 | `web` | daphne on 8000 | `potj_app` |
-| `k8s-setup` | 1. `migrate` (central); 2. `kik_hubs_sync --file "$KIK_MUNICIPALITIES_FILE" --grant-usage-to "$KIK_GRANT_USAGE_TO"`; 3. `kik_setup` (first admin + LLM; no hub). No `collectstatic`. | `potj_admin` |
+| `k8s-setup` | 1. `migrate` (central); 2. `potj_hubs_sync --file "$KIK_MUNICIPALITIES_FILE" --grant-usage-to "$KIK_GRANT_USAGE_TO"`; 3. `kik_setup` (first admin + LLM; no hub). No `collectstatic`. | `potj_admin` |
 | `wait-migrations` | Loops `migrate --check` (every 5 s) until it succeeds, then exits 0 | `potj_app` |
 | `setup` | Unchanged (compose) | — |
 
@@ -44,8 +44,10 @@ Environment (besides the existing `KIK_*`, see `.env.example`):
 | `KIK_OIDC_CREATE_HUBS` | `yes` (default, old behaviour) / `no`: sign-in never creates hubs |
 | `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` | Extra CA bundle (local `haven-ca` + system roots) |
 
-HTTP: `GET /healthz` → `200 ok`, no authentication, no hub, no database
-query. Behind a proxy that sets `X-Forwarded-Proto`.
+HTTP: `GET /livez` → `200 ok` (liveness: no host check, authentication,
+hub or database query); `GET /healthz` → `200 ok` (readiness: queries the
+database; needs an allowed `Host`). Behind a proxy that sets
+`X-Forwarded-Proto`.
 
 ## Municipality list
 
@@ -65,7 +67,7 @@ municipalities:
       clientSecretRef: {name: idp-leiden, key: clientSecret}
 ```
 
-`kik_hubs_sync` creates missing hubs (`name`, `slug`), provisions and
+`potj_hubs_sync` creates missing hubs (`name`, `slug`), provisions and
 migrates their schemas, updates names, sets `is_active` from `active`, and
 deactivates hubs missing from the list. It never drops a schema. It is
 idempotent. Hub schema name: `org_` + slug with `-` → `_`.

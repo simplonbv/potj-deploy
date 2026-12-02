@@ -1,6 +1,6 @@
 {{- $fullname := include "potj.fullname" . }}
 {{- $pg := .Values.postgresql }}
-# setup (plan §4.3, §4.7): migrate, kik_hubs_sync from the municipality list
+# setup (plan §4.3, §4.7): migrate, potj_hubs_sync from the municipality list
 # (+ USAGE grants on hub schemas), kik_setup. Runs as the admin role; the
 # only pod with those credentials. Kept until the next run for its logs.
 apiVersion: batch/v1

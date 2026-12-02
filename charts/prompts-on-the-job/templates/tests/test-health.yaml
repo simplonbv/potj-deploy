@@ -1,6 +1,6 @@
 {{- if .Values.tests.enabled }}
 {{- $fullname := include "potj.fullname" . }}
-# helm test: /healthz of web and assets, /healthz + /readyz of mcp.
+# helm test: /livez + /healthz of web, /healthz of assets, /healthz + /readyz of mcp.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -31,6 +31,7 @@ spec:
             wget -q -O- -T 10 --header "Host: {{ include "potj.wwwHost" . }}" \
               --header "X-Forwarded-Proto: https" "$1" >/dev/null
           }
+          check http://{{ $fullname }}-web:8000/livez
           check http://{{ $fullname }}-web:8000/healthz
           {{- if .Values.mcp.enabled }}
           check http://{{ $fullname }}-mcp:8000/healthz

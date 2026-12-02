@@ -113,7 +113,8 @@ web:
       memory: 512Mi
     limits:
       memory: 1Gi
-  # -- Probes use GET /healthz with Host www.<domain>.
+  # -- Startup and liveness probes use GET /livez (no database); readiness uses
+  # GET /healthz (queries the database) with Host www.<domain>.
   probes:
     startup:
       failureThreshold: 30
@@ -285,7 +286,7 @@ setup:
     waitSeconds: 900
 
 # -- The municipality list (environments/<env>/municipalities.yaml, passed
-# to both releases). Becomes the hubs (kik_hubs_sync).
+# to both releases). Becomes the hubs (potj_hubs_sync).
 municipalities: []
 
 # -- Extra CA for outgoing TLS (local: haven-ca). An init container joins
