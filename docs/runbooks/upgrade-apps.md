@@ -17,8 +17,7 @@ kikos_image_tag = "0.2.2"  # server and assets, always the same release
 mcp_image_tag   = "0.1.0"  # gomcp, tested with kikos_image_tag
 ```
 
-Nothing is built here: the images are the ones each repository's release
-workflow publishes on ghcr.io. The cluster pulls only from the
+The cluster pulls only from the
 environment's own registry (`rg.nl-ams.scw.cloud/potj-<env>`), so each
 version is first copied there. Run every command from the root of the
 potj-deploy checkout.
@@ -77,15 +76,14 @@ current version to the new one, and look for:
 
 **gomcp** is published from `simplonbv/potj-mcp` as
 `ghcr.io/simplonbv/potj-mcp:<version>`, its release version without the
-`v`. (That repository has no release workflow yet; until it has, there is
-no gomcp image to upgrade to.) Read its changelog or the commits since the
+`v`. Read its changelog or the commits since the
 current version, and look for new environment variables (they go into the
 chart's `mcp` section) and for changes to the queries against the Django
 tables.
 
 ```sh
-version=0.2.2       # prompts-on-the-job, no "v"
-mcp_version=0.1.0   # potj-mcp, no "v"
+kikos_image_tag=0.2.2   # prompts-on-the-job, no "v"
+mcp_image_tag=0.1.0     # potj-mcp, no "v"
 ```
 
 **Check**: you can say for this upgrade whether it has migrations, new
@@ -94,20 +92,17 @@ sure, plan the staging rehearsal (step 5).
 
 ## 3. Copy the images to the registry
 
-Copy the published images, unchanged, into the environment's registry.
-Your `gh` token needs the `read:packages` scope
-(`gh auth refresh -s read:packages`):
+Copy the published images, unchanged, into the environment's registry:
 
 ```sh
 registry=$(tofu -chdir=infra/envs/$env/platform output -raw registry_endpoint)
 
-gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin
 echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
 
 copy() { docker buildx imagetools create --tag "$registry/$2" "ghcr.io/simplonbv/$1"; }
-copy "prompts-on-the-job/server:$version" "prompts-on-the-job-server:$version"
-copy "prompts-on-the-job/assets:$version" "prompts-on-the-job-assets:$version"
-copy "potj-mcp:$mcp_version"              "gomcp:$mcp_version"
+copy "prompts-on-the-job/server:$kikos_image_tag" "prompts-on-the-job-server:$kikos_image_tag"
+copy "prompts-on-the-job/assets:$kikos_image_tag" "prompts-on-the-job-assets:$kikos_image_tag"
+copy "potj-mcp:$mcp_image_tag"              "gomcp:$mcp_image_tag"
 ```
 
 Skip what is not changing. Tags are never reused: never push a different
@@ -116,9 +111,9 @@ image under a tag that is already in the registry.
 **Check**: all three exist, for `linux/amd64`:
 
 ```sh
-docker buildx imagetools inspect "$registry/prompts-on-the-job-server:$version"
-docker buildx imagetools inspect "$registry/prompts-on-the-job-assets:$version"
-docker buildx imagetools inspect "$registry/gomcp:$mcp_version"
+docker buildx imagetools inspect "$registry/prompts-on-the-job-server:$kikos_image_tag"
+docker buildx imagetools inspect "$registry/prompts-on-the-job-assets:$kikos_image_tag"
+docker buildx imagetools inspect "$registry/gomcp:$mcp_image_tag"
 ```
 
 For a production upgrade rehearsed in staging, copy to both registries
@@ -130,9 +125,9 @@ On a branch, set the new values in
 `infra/envs/$env/apps/terraform.tfvars` (and any settings from step 2):
 
 ```sh
-git switch -c upgrade-$env-$version
-sed -i '' -e "s/^kikos_image_tag .*/kikos_image_tag = \"$version\"/" \
-          -e "s/^mcp_image_tag .*/mcp_image_tag   = \"$mcp_version\"/" \
+git switch -c upgrade-$env-$kikos_image_tag
+sed -i '' -e "s/^kikos_image_tag .*/kikos_image_tag = \"$kikos_image_tag\"/" \
+          -e "s/^mcp_image_tag .*/mcp_image_tag   = \"$mcp_image_tag\"/" \
   infra/envs/$env/apps/terraform.tfvars    # GNU sed: -i without ''
 tofu -chdir=infra/envs/$env/apps init
 tofu -chdir=infra/envs/$env/apps plan
@@ -176,7 +171,7 @@ right before the upgrade makes a restore lose minutes instead:
 ```sh
 instance=$(scw rdb instance list name=potj-$env region=nl-ams -o json | jq -r '.[0].id')
 scw rdb backup create region=nl-ams instance-id="$instance" database-name=potj \
-  name="pre-upgrade-$version" \
+  name="pre-upgrade-$kikos_image_tag" \
   expires-at="$(date -u -v+30d +%Y-%m-%dT%H:%M:%SZ)" --wait
   # GNU date: date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ
 ```
@@ -262,8 +257,9 @@ This means restoring the backup from step 6, and losing everything written
 since. Decide this with the team first. Stop writes
 (`kubectl -n potj scale deploy/potj-web deploy/potj-mcp --replicas=0`),
 restore `pre-upgrade-<version>` (step 6) in the console (**Managed Databases →
-Backups → Restore**), then roll back the tags as above. The restore drill
-(plan §5.4) is where this gets practised and written out in detail.
+Backups → Restore**), then roll back the tags as above. A full restore
+runbook is still to be written
+([#4](https://github.com/simplonbv/potj-deploy/issues/4)).
 
 ## Completion checklist
 

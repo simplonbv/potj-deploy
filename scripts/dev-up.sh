@@ -2,10 +2,8 @@
 # Deploy Prompts on the Job on the local haven-container k3d cluster:
 # operators -> namespace + CA -> images -> potj-gateway -> potj-idm -> app.
 # The images are the published ones named in environments/local/app.yaml;
-# nothing is built here. They are pulled with the local docker (log in to
-# ghcr.io first: gh auth token | docker login ghcr.io -u <user> --password-stdin,
-# with the read:packages scope) and imported into k3d, so the cluster needs
-# no pull secret. They are linux/amd64 only: on Apple silicon the docker VM
+# nothing is built here. They are public: pulled with the local docker and
+# imported into k3d. They are linux/amd64 only: on Apple silicon the docker VM
 # needs amd64 emulation (Rosetta in Docker Desktop or colima --vz-rosetta).
 # The cluster itself comes from haven-container (scripts/cluster-up.sh).
 #

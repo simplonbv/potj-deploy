@@ -21,9 +21,7 @@ with a **Check**; don't go on until it passes.
 - **Accounts**:
   - a Scaleway organisation, as its owner (or with IAM rights);
   - access to the registrar of both domains (name servers, DNSSEC);
-  - admin rights on `simplonbv/potj-deploy`, and read access to the
-    ghcr.io packages of `simplonbv/prompts-on-the-job` and
-    `simplonbv/potj-mcp` (the released images);
+  - admin rights on `simplonbv/potj-deploy`;
   - an API key for the language model.
 - **Tools**: OpenTofu ≥ 1.11, `kubectl`, `helm`, Docker with buildx (or
   Colima; only to copy images), `gh`, `jq`, `dig`, and the
@@ -307,7 +305,7 @@ the [application upgrade runbook](upgrade-apps.md#2-pick-the-versions),
 which copy the released server, assets and gomcp images from ghcr.io
 (there is no current version to compare with yet). Then set
 `kikos_image_tag` and `mcp_image_tag` in
-`infra/envs/$env/apps/terraform.tfvars` to `$version` and `$mcp_version`,
+`infra/envs/$env/apps/terraform.tfvars` to `$kikos_image_tag` and `$mcp_image_tag`,
 and commit.
 
 **Check**: `docker buildx imagetools inspect` finds all three images in

@@ -6,8 +6,7 @@ name: End-to-end
 #
 # Private repositories: haven-container is checked out with the secret
 # POTJ_CHECKOUT_TOKEN (a fine-grained token or GitHub App token with
-# "Contents: read" on it). The images are pulled with GITHUB_TOKEN; give this
-# repository read access in the settings of each ghcr.io package.
+# "Contents: read" on it). The images are public.
 
 on:
   workflow_dispatch:
@@ -17,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -39,9 +37,6 @@ jobs:
           repository: ${{ env.HAVEN_REPO }}
           path: haven-container
           token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-
-      - name: Log in to ghcr.io
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - uses: azure/setup-helm@v5.1.0
 
