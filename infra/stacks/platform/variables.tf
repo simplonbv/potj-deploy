@@ -57,13 +57,8 @@ variable "postgres_volume_size_in_gb" {
 }
 
 variable "dns_zone" {
-  type    = string
-  default = "promptsonthejob.nl"
-}
-
-variable "subdomain" {
-  type    = string
-  default = ""
+  description = "The environment's domain; must exist as a zone in the project's Scaleway DNS."
+  type        = string
 }
 
 variable "tem_domain" {

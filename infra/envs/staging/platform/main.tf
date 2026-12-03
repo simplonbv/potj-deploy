@@ -46,7 +46,7 @@ module "platform" {
   postgres_ha                = try(var.settings.postgres_ha, false)
   postgres_read_replica      = try(var.settings.postgres_read_replica, false)
   postgres_volume_size_in_gb = try(var.settings.postgres_volume_size_in_gb, 20)
-  subdomain                  = try(var.settings.subdomain, "")
+  dns_zone                   = var.settings.dns_zone
   tem_domain                 = try(var.settings.tem_domain, false)
   protect_secrets            = try(var.settings.protect_secrets, true)
   idp_secret_names           = try(var.settings.idp_secret_names, [])
@@ -94,8 +94,4 @@ output "private_network_cidr" {
 
 output "postgres" {
   value = module.platform.postgres
-}
-
-output "zone_name_servers" {
-  value = module.platform.zone_name_servers
 }

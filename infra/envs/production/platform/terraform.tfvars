@@ -3,6 +3,7 @@
 project_id = "00000000-0000-0000-0000-000000000000"
 
 settings = {
+  dns_zone              = "promptsonthejob.nl"
   kubernetes_version    = "1.36"
   control_plane_type    = "kapsule"       # full profile: kapsule-dedicated-4
   node_type             = "BASIC3-X2C-8G" # full profile: POP2-2C-8G

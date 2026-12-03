@@ -49,12 +49,12 @@ Before the first apply, check the permission set names in
 
 ## DNS
 
-`promptsonthejob.nl` is registered at (or delegated to) Scaleway DNS in
-the **production** project. Staging creates its own zone
-`staging.promptsonthejob.nl` in the staging project; add NS records for
-`staging` in the parent zone pointing at the name servers from
-`tofu output` of `envs/staging/platform` (`zone_name_servers`, through the
-stack) the first time.
+Each environment has its own domain, as a zone in its own project's
+Scaleway DNS: `promptsonthejob.nl` in production, `promptsonthejob.dev` in
+staging. Register each at Scaleway in that project, or point its name
+servers at Scaleway DNS and create the zone there, before the first
+`platform` apply. `.dev` is on the HSTS preload list, so staging only
+works over HTTPS (it does anyway).
 
 ## Applying an environment
 
@@ -76,7 +76,7 @@ with the tags in `envs/<env>/apps/terraform.tfvars`.
 
 ```sh
 for stage in platform addons apps; do tofu -chdir=infra/envs/staging/$stage apply; done
-scripts/e2e.sh   # against staging.promptsonthejob.nl
+scripts/e2e.sh   # against promptsonthejob.dev
 for stage in apps addons platform; do tofu -chdir=infra/envs/staging/$stage destroy; done
 ```
 

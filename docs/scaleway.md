@@ -382,12 +382,13 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 
 ## 8. Edge: DNS, TLS, mail
 
-- **DNS**: domain `promptsonthejob.nl`, zone in Scaleway Domains & DNS.
-  Production uses `www.`, `mcp.` and `auth.promptsonthejob.nl`; staging
-  uses `www.staging.`, `mcp.staging.` and `auth.staging.promptsonthejob.nl`
-  (chart value `domain: staging.promptsonthejob.nl`). OpenTofu creates the
-  A/AAAA records pointing at the reserved LB IPs, an apex redirect to
-  `www.`, and the TEM records.
+- **DNS**: zones in Scaleway Domains & DNS. Production uses `www.`,
+  `mcp.` and `auth.promptsonthejob.nl`. Staging uses its own domain,
+  `promptsonthejob.dev` (`www.`, `mcp.`, `auth.`), as a zone in the staging
+  project, so the two projects share no DNS zone and staging can be
+  created and destroyed without touching production's records. OpenTofu creates the A/AAAA records pointing at the reserved LB
+  IPs, an apex redirect to `www.`, and the TEM records. `.dev` is on the
+  HSTS preload list (HTTPS only), which staging needs anyway.
 - **TLS**: cert-manager (installed by `addons`) with a Let's Encrypt
   ClusterIssuer using HTTP-01 through the Gateway (cert-manager's
   `enableGatewayAPI`). DNS-01 via `cert-manager-webhook-scaleway` stays an
@@ -424,8 +425,9 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 ## 10. Phases
 
 0. **Bootstrap** — create both projects, IAM applications, state
-   buckets; register `promptsonthejob.nl` at Scaleway or delegate its
-   name servers to Scaleway DNS.
+   buckets; register `promptsonthejob.nl` (production project) and
+   `promptsonthejob.dev` (staging project) at Scaleway, or point their
+   name servers at Scaleway DNS.
 1. **Spikes** (one day, in staging, by hand or a throw-away OpenTofu
    config): PostgreSQL rights of §5.3, File Storage mounted on
    `BASIC3-X` nodes across zones (no POP2 pool),
@@ -490,14 +492,14 @@ Decided 2026-12-03:
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Domain | `promptsonthejob.nl`; staging under `staging.promptsonthejob.nl` |
+| 1 | Domain | `promptsonthejob.nl` for production; `promptsonthejob.dev` for staging |
 | 2 | RPO | 24 hours (Scaleway's daily backups) is acceptable |
 | 3 | Data location | TEM (fr-par) for mail and Generative APIs (Paris) for the LLM are acceptable |
 
 Still open:
 
-1. **Registrar**: is `promptsonthejob.nl` registered (or moved) at
-   Scaleway, or only delegated to Scaleway DNS?
+1. **Registrar**: are `promptsonthejob.nl` and `promptsonthejob.dev`
+   registered (or moved) at Scaleway, or only delegated to Scaleway DNS?
 2. **Nodes**: public IPs on nodes (simpler) or private-only nodes with a
    Public Gateway for egress (smaller attack surface)?
 3. **MVP profile** (§13.1): accept a single-node PostgreSQL,

@@ -43,8 +43,3 @@ output "postgres" {
 output "secret_names" {
   value = setunion(module.secrets.names, [scaleway_secret.llm.name])
 }
-
-output "zone_name_servers" {
-  description = "Staging only: delegate the subdomain zone to these name servers."
-  value       = module.edge.zone_name_servers
-}

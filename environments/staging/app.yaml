@@ -3,7 +3,7 @@ web:
   replicas: 1
   config:
     KIK_ADMIN_EMAIL: beheer@promptsonthejob.nl
-    KIK_EMAIL_FROM: noreply@staging.promptsonthejob.nl
+    KIK_EMAIL_FROM: noreply@promptsonthejob.dev
     KIK_LLM_BASE_URL: https://api.scaleway.ai/v1
     KIK_LLM_MODEL: ""
 assets:
