@@ -7,11 +7,11 @@
 # environment.
 #
 # Applied by a human with organisation-level credentials:
-#   export SCW_CONFIG_PATH=$HOME/.config/scw/none.yaml   # no CLI profile (SETUP.md step 3)
+#   export SCW_CONFIG_PATH=$HOME/.config/scw/none.yaml   # no CLI profile (docs/runbooks/setup.md step 3)
 #   export SCW_ACCESS_KEY=... SCW_SECRET_KEY=... SCW_DEFAULT_ORGANIZATION_ID=...
 #   export TF_VAR_state_passphrase=...      # see README
 #   tofu init && tofu apply
-# Once the state is in the production bucket (SETUP.md step 5), the backend
+# Once the state is in the production bucket (docs/runbooks/setup.md step 5), the backend
 # needs the production CI key in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY:
 # Object Storage only sees buckets of the API key's preferred project.
 

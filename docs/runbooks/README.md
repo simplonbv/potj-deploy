@@ -1,0 +1,16 @@
+# Runbooks
+
+Step-by-step procedures for operating Prompts on the Job on Scaleway. The
+design behind them is in [docs/scaleway.md](../scaleway.md); the OpenTofu
+layout in [infra/README.md](../../infra/README.md).
+
+| Runbook | When |
+| --- | --- |
+| [Initial setup](setup.md) | Once: from an empty Scaleway organisation to production |
+| [Upgrade the applications](upgrade-apps.md) | A new prompts-on-the-job release or gomcp build |
+
+Every runbook starts with a summary (when, who, duration, impact), gives
+each step a **Check** to pass before going on, says where to **Stop**, and
+ends with a checklist. Commands run from the root of the potj-deploy
+checkout, with the credentials of
+[setup step 8](setup.md#8-credentials-for-the-environment).

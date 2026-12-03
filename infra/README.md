@@ -26,16 +26,17 @@ Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
 | Variable | Used by |
 | --- | --- |
 | `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` | Scaleway provider and the S3 state backend (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` with the same values) |
-| `SCW_CONFIG_PATH` | A file that does not exist, so no `scw` CLI profile counts as a second source of credentials, region or zone ([SETUP.md](SETUP.md) step 3). Region and zone come only from the provider blocks. |
+| `SCW_CONFIG_PATH` | A file that does not exist, so no `scw` CLI profile counts as a second source of credentials, region or zone ([setup runbook](../docs/runbooks/setup.md#3-organisation-api-key), step 3). Region and zone come only from the provider blocks. |
 | `TF_VAR_state_passphrase` | State encryption; one passphrase per environment, kept in the password manager and the GitHub environment |
 | `TF_VAR_llm_api_key` | `platform`: written to Secret Manager write-only, never stored in the state |
 
-## First-time setup
+## Runbooks
 
-[SETUP.md](SETUP.md) walks through everything once: passphrases,
-bootstrap (projects, state buckets, IAM), moving the DNS of both domains
-to Scaleway, the first apply of each stage, the database spike, images and
-the Keycloak administrators.
+[docs/runbooks](../docs/runbooks/README.md) has the procedures:
+the [initial setup](../docs/runbooks/setup.md) (passphrases, bootstrap,
+moving the DNS of both domains to Scaleway, the first apply of each stage,
+the database spike, images, the Keycloak administrators) and
+[upgrading the applications](../docs/runbooks/upgrade-apps.md).
 
 ## Applying an environment
 

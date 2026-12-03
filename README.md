@@ -8,6 +8,7 @@ cluster, and in production on a managed Haven cluster.
 
 The design is in [docs/plan.md](docs/plan.md); the contracts with the other
 repositories are in [docs/interfaces.md](docs/interfaces.md).
+Operating it on Scaleway: [docs/runbooks](docs/runbooks/README.md).
 
 | Host | Serves |
 | --- | --- |

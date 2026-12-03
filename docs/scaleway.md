@@ -428,7 +428,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 0. **Bootstrap** — create both projects, IAM applications, state
    buckets; move the DNS of `promptsonthejob.nl` (production project) and
    `promptsonthejob.dev` (staging project) to Scaleway. Step by step in
-   [infra/SETUP.md](../infra/SETUP.md).
+   [the setup runbook](runbooks/setup.md).
 1. **Spikes** (one day, in staging, by hand or a throw-away OpenTofu
    config): PostgreSQL rights of §5.3, File Storage mounted on
    `BASIC3-X` nodes across zones (no POP2 pool),
@@ -498,7 +498,7 @@ Decided 2026-12-03:
 | 3 | Data location | TEM (fr-par) for mail and Generative APIs (Paris) for the LLM are acceptable |
 | 4 | Valkey | In the cluster, not Scaleway Managed Redis (§6) |
 | 5 | Profile | MVP profile for the next seven months, staging on demand (§13) |
-| 6 | Registrar | Both domains stay at their registrar; their DNS moves to Scaleway as external zones ([infra/SETUP.md](../infra/SETUP.md) step 6) |
+| 6 | Registrar | Both domains stay at their registrar; their DNS moves to Scaleway as external zones ([the setup runbook](runbooks/setup.md) step 6) |
 
 Still open:
 
