@@ -202,7 +202,7 @@ export SCW_ACCESS_KEY='<production CI access key>' SCW_SECRET_KEY='<…secret ke
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
 export TF_VAR_state_passphrase='<production passphrase>'
 export TF_VAR_llm_api_key='<LLM key>'
-env=production
+env=production   # used as $env in the commands below; the shell expands it, no export needed
 ```
 
 ## 9. Platform
