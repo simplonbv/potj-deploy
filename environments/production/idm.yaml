@@ -1,0 +1,4 @@
+# potj-idm on Scaleway (production). Domain, database and secrets are set by
+# infra/stacks/apps.
+keycloak:
+  instances: 2

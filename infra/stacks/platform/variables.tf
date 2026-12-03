@@ -1,0 +1,95 @@
+variable "env" {
+  type = string
+}
+
+variable "zones" {
+  type    = list(string)
+  default = ["nl-ams-1", "nl-ams-2", "nl-ams-3"]
+}
+
+variable "private_network_cidr" {
+  type    = string
+  default = "172.16.0.0/22"
+}
+
+variable "kubernetes_version" {
+  type = string
+}
+
+variable "control_plane_type" {
+  type    = string
+  default = "kapsule"
+}
+
+variable "node_type" {
+  type    = string
+  default = "BASIC3-X2C-8G"
+}
+
+variable "pool_min_size" {
+  type    = number
+  default = 1
+}
+
+variable "pool_max_size" {
+  type    = number
+  default = 2
+}
+
+variable "postgres_node_type" {
+  type    = string
+  default = "DB-PLAY2-NANO"
+}
+
+variable "postgres_ha" {
+  type    = bool
+  default = false
+}
+
+variable "postgres_read_replica" {
+  type    = bool
+  default = false
+}
+
+variable "postgres_volume_size_in_gb" {
+  type    = number
+  default = 20
+}
+
+variable "dns_zone" {
+  type    = string
+  default = "promptsonthejob.nl"
+}
+
+variable "subdomain" {
+  type    = string
+  default = ""
+}
+
+variable "tem_domain" {
+  type    = bool
+  default = false
+}
+
+variable "protect_secrets" {
+  type    = bool
+  default = true
+}
+
+variable "idp_secret_names" {
+  description = "Secret Manager secrets for municipality IdP client secrets (clientSecretRef names); created empty."
+  type        = list(string)
+  default     = []
+}
+
+variable "llm_api_key" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "llm_api_key_version" {
+  description = "Increase to write a new llm_api_key."
+  type        = number
+  default     = 1
+}

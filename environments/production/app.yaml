@@ -1,0 +1,14 @@
+# prompts-on-the-job on Scaleway (production, MVP profile). Images,
+# database, Valkey, storage, mail and network policies are set by
+# infra/stacks/apps from the platform outputs.
+web:
+  replicas: 2
+  config:
+    KIK_ADMIN_EMAIL: beheer@promptsonthejob.nl
+    KIK_EMAIL_FROM: noreply@promptsonthejob.nl
+    KIK_LLM_BASE_URL: https://api.scaleway.ai/v1
+    KIK_LLM_MODEL: ""   # choose the model
+assets:
+  replicas: 2
+mcp:
+  replicas: 1

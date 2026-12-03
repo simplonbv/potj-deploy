@@ -1,0 +1,3 @@
+# potj-gateway on Scaleway (staging). Domain, GatewayClass, listener ports
+# and the issuer are set by infra/stacks/apps from the platform outputs.
+{}

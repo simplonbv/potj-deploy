@@ -1,0 +1,8 @@
+# Gateway API CRDs, standard channel, for clusters that do not ship them
+# (Scaleway Kapsule). Same version as k3s in haven-container, so local and
+# production run the same API. Applied by infra/stacks/addons.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml

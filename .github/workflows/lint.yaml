@@ -43,6 +43,36 @@ jobs:
         env:
           SKIP_MARKDOWN: "1"
 
+  opentofu:
+    name: OpenTofu
+    runs-on: ubuntu-latest
+    env:
+      TOFU_VERSION: 1.13.11
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install OpenTofu
+        run: |
+          base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
+          grep " tofu_${TOFU_VERSION}_linux_amd64.tar.gz$" "tofu_${TOFU_VERSION}_SHA256SUMS" | sha256sum -c -
+          tar xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: tofu fmt
+        run: tofu fmt -check -recursive infra
+
+      # Without backends: no credentials needed.
+      - name: tofu validate
+        run: |
+          for dir in infra/bootstrap infra/envs/*/*; do
+            echo "-- ${dir}"
+            tofu -chdir="${dir}" init -backend=false -input=false >/dev/null
+            tofu -chdir="${dir}" validate
+          done
+
   markdown:
     name: Markdown
     runs-on: ubuntu-latest

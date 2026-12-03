@@ -1,0 +1,5 @@
+# Test municipalities for staging; see
+# environments/production/municipalities.example.yaml. Each
+# clientSecretRef.name needs a matching entry in idp_secret_names
+# (infra/envs/staging/platform/terraform.tfvars).
+municipalities: []

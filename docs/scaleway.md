@@ -133,18 +133,20 @@ change that needs both (for example a new Secret) is one pull request.
 
 ```text
 infra/
-├── bootstrap/                 # projects, IAM, state bucket (local state → migrated)
+├── bootstrap/                 # projects, IAM, state buckets (local state → migrated)
 ├── modules/
-│   ├── network/               # VPC, Private Network, public gateway (egress)
+│   ├── network/               # VPC, Private Network
 │   ├── kapsule/               # cluster, pools per zone, File Storage tag
 │   ├── postgres/              # instance, read replica, databases, users, privileges
-│   ├── edge/                  # reserved LB IPs, DNS records, TEM domain + DNS
-│   ├── secrets/               # Secret Manager secrets (generated + supplied)
+│   ├── edge/                  # reserved LB IPs, DNS records, TEM domain
+│   └── secrets/               # Secret Manager secrets (generated + supplied)
+├── stacks/
+│   ├── platform/              # the Scaleway resources of one environment
 │   ├── addons/                # helm/kubernetes: cert-manager, traefik, ESO, …
-│   └── apps/                  # helm_release of the three charts in charts/
+│   └── apps/                  # ExternalSecrets + helm_release of charts/
 └── envs/
     ├── staging/
-    │   ├── platform/          # backend.tf, main.tf, terraform.tfvars
+    │   ├── platform/          # backend.tf (+ encryption), main.tf, terraform.tfvars
     │   ├── addons/
     │   └── apps/
     └── production/
@@ -410,7 +412,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
   the `potj` namespace as the Secrets the charts expect (`potj-web-secrets`,
   `potj-db-admin`, `potj-db-app`, `potj-db-mcp`, `potj-db-ca`, `potj-valkey`,
   `potj-keycloak-*`, `potj-web-oidc`, `idp-<slug>`). The
-  `ExternalSecret` manifests live in `infra/modules/addons`. This closes
+  `ExternalSecret` manifests live in `infra/stacks/apps`. This closes
   plan.md open question 2.
 - Risk: ESO's Scaleway provider is rated **alpha**. Pin ESO, test upgrades
   in staging. Fallback without changing the charts: OpenTofu writes the
@@ -558,8 +560,8 @@ Further optional cuts if needed:
 risky change (a Kubernetes minor upgrade, a large migration, the first
 production install) CI runs `tofu apply` for staging with the MVP profile,
 runs `e2e.sh`, and `tofu destroy` afterwards. The MVP profile costs about
-€0.28 an hour, so a day of testing is under €10. Secrets of the staging
-project survive (Secret Manager is cheap); everything else is rebuilt.
+€0.28 an hour, so a day of testing is under €10. Everything is rebuilt,
+generated secrets included.
 
 ### 13.3 After the MVP (full profile)
 

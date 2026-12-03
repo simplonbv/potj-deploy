@@ -1,0 +1,6 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# Written by stacks/apps for the post-apply check.
+.kube/

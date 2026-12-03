@@ -1,0 +1,101 @@
+terraform {
+  required_providers {
+    scaleway = { source = "scaleway/scaleway", version = "~> 2.94" }
+    random   = { source = "hashicorp/random", version = "~> 3.7" }
+  }
+}
+
+variable "project_id" {
+  type = string
+}
+
+variable "llm_api_key" {
+  description = "TF_VAR_llm_api_key; write-only, never stored in the state."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "llm_api_key_version" {
+  type    = number
+  default = 1
+}
+
+variable "settings" {
+  description = "Everything else for stacks/platform (see its variables.tf)."
+  type        = any
+  default     = {}
+}
+
+provider "scaleway" {
+  project_id = var.project_id
+  region     = "nl-ams"
+  zone       = "nl-ams-1"
+}
+
+module "platform" {
+  source = "../../../stacks/platform"
+
+  env                        = "staging"
+  kubernetes_version         = var.settings.kubernetes_version
+  control_plane_type         = try(var.settings.control_plane_type, "kapsule")
+  node_type                  = try(var.settings.node_type, "BASIC3-X2C-8G")
+  pool_min_size              = try(var.settings.pool_min_size, 1)
+  pool_max_size              = try(var.settings.pool_max_size, 2)
+  postgres_node_type         = try(var.settings.postgres_node_type, "DB-PLAY2-NANO")
+  postgres_ha                = try(var.settings.postgres_ha, false)
+  postgres_read_replica      = try(var.settings.postgres_read_replica, false)
+  postgres_volume_size_in_gb = try(var.settings.postgres_volume_size_in_gb, 20)
+  subdomain                  = try(var.settings.subdomain, "")
+  tem_domain                 = try(var.settings.tem_domain, false)
+  protect_secrets            = try(var.settings.protect_secrets, true)
+  idp_secret_names           = try(var.settings.idp_secret_names, [])
+  llm_api_key                = var.llm_api_key
+  llm_api_key_version        = var.llm_api_key_version
+}
+
+output "project_id" {
+  value = var.project_id
+}
+
+output "kubeconfig" {
+  sensitive = true
+  value     = module.platform.kubeconfig
+}
+
+output "kubeconfig_file" {
+  sensitive = true
+  value     = module.platform.kubeconfig_file
+}
+
+output "domain" {
+  value = module.platform.domain
+}
+
+output "lb_ip_ids" {
+  value = module.platform.lb_ip_ids
+}
+
+output "lb_zone" {
+  value = module.platform.lb_zone
+}
+
+output "smtp_host" {
+  value = module.platform.smtp_host
+}
+
+output "registry_endpoint" {
+  value = module.platform.registry_endpoint
+}
+
+output "private_network_cidr" {
+  value = module.platform.private_network_cidr
+}
+
+output "postgres" {
+  value = module.platform.postgres
+}
+
+output "zone_name_servers" {
+  value = module.platform.zone_name_servers
+}
