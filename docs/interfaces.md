@@ -4,16 +4,18 @@ The deployment plan is [plan.md](plan.md). This file fixes the contracts
 between the repositories so they can be built in parallel. Change it only
 together with every side that depends on it.
 
-## Images (local development)
+## Images
 
-Built locally and loaded into the k3d cluster with `k3d image import -c
-haven`. Production tags come later from CI.
+Built and published by each repository's release workflow; potj-deploy
+builds nothing. Locally `scripts/dev-up.sh` pulls them and imports them into
+k3d; on Scaleway they are copied into the environment's registry
+([upgrade runbook](runbooks/upgrade-apps.md)).
 
 | Image | Built from | Listens on |
 | --- | --- | --- |
-| `potj/server:dev` | prompts-on-the-job, `container/Containerfile`, target `server` | 8000 (daphne) |
-| `potj/assets:dev` | prompts-on-the-job, `container/Containerfile`, target `assets` | 8080 (unprivileged nginx), serves `/assets/` |
-| `potj/gomcp:dev` | gomcp, `Containerfile` | 8000 |
+| `ghcr.io/simplonbv/prompts-on-the-job/server:<version>` | prompts-on-the-job, `container/Containerfile`, target `server` | 8000 (daphne) |
+| `ghcr.io/simplonbv/prompts-on-the-job/assets:<version>` | prompts-on-the-job, `container/Containerfile`, target `assets` | 8080 (unprivileged nginx), serves `/assets/` |
+| `ghcr.io/simplonbv/potj-mcp:<version>` | potj-mcp (gomcp), `Containerfile`; not published yet | 8000 |
 
 All images run as a non-root numeric UID and work with
 `readOnlyRootFilesystem: true` plus an `emptyDir` on `/tmp` (the server

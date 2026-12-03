@@ -1,14 +1,14 @@
-# prompts-on-the-job on the haven-container k3d cluster. Images are built
-# and imported by scripts/build-images.sh.
+# prompts-on-the-job on the haven-container k3d cluster. The images are the
+# published ones; scripts/dev-up.sh pulls them and imports them into k3d.
 domain: potj.localhost
 externalPort: 8443
 
 image:
   server:
-    repository: potj/server
+    repository: ghcr.io/simplonbv/prompts-on-the-job/server
   assets:
-    repository: potj/assets
-  tag: dev
+    repository: ghcr.io/simplonbv/prompts-on-the-job/assets
+  tag: "0.2.2"
   pullPolicy: IfNotPresent
 
 secrets:
@@ -35,8 +35,9 @@ assets:
 
 mcp:
   image:
-    repository: potj/gomcp
-    tag: dev
+    # Not published yet: simplonbv/potj-mcp has no release workflow.
+    repository: ghcr.io/simplonbv/potj-mcp
+    tag: latest
   replicas: 1
   database:
     target: replica

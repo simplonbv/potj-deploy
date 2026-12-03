@@ -27,13 +27,13 @@ variable "registry_host" {
   type        = string
 }
 
-variable "image_tag" {
+variable "kikos_image_tag" {
   description = "Immutable tag of the server and assets images (same build)."
   type        = string
 }
 
 variable "mcp_image_tag" {
-  description = "gomcp tag tested with image_tag."
+  description = "gomcp tag tested with kikos_image_tag."
   type        = string
 }
 

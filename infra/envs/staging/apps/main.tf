@@ -6,7 +6,7 @@ terraform {
   }
 }
 
-variable "image_tag" {
+variable "kikos_image_tag" {
   type = string
 }
 
@@ -56,7 +56,7 @@ module "apps" {
   domain               = local.platform.domain
   registry_endpoint    = local.platform.registry_endpoint
   registry_host        = split("/", local.platform.registry_endpoint)[0]
-  image_tag            = var.image_tag
+  kikos_image_tag      = var.kikos_image_tag
   mcp_image_tag        = var.mcp_image_tag
   postgres             = local.platform.postgres
   private_network_cidr = local.platform.private_network_cidr

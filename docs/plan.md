@@ -88,7 +88,6 @@ potj-deploy/
 │       └── municipalities.yaml    # the onboarded municipalities, §6.4
 ├── scripts/
 │   ├── dev-up.sh                  # cluster-up (haven-container) → registry → operators → idm → app
-│   ├── build-images.sh            # build + push the three images to the k3d registry
 │   └── trust-ca.sh                # export haven-ca and trust it on the host
 ├── ci/
 └── README.md
@@ -579,9 +578,8 @@ a small admin-API script in the same Job.
   `values.yaml` pin a tested pair; the release notes of this repo record which
   kik-prompts schema version each gomcp version supports. CI (§11) runs both
   against one database so drift fails before release.
-- Local: `k3d registry create` + `k3d cluster ... --registry-use`, and
-  `scripts/build-images.sh` builds and pushes all three. The private-repo
-  `GITHUB_TOKEN` build secret stays as it is.
+- Local: `scripts/dev-up.sh` pulls the published images and imports them
+  into k3d; potj-deploy builds no images.
 
 ## 9. Changes needed in other repositories
 

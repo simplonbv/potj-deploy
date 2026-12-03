@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **When** | A new release of prompts-on-the-job (server + assets images), a new gomcp build, or both |
+| **When** | A new release of prompts-on-the-job (server + assets images), a new gomcp (potj-mcp) release, or both |
 | **Who** | Someone with the environment's CI key and state passphrase; a second person reviews the pull request |
 | **Duration** | 30–60 minutes for production, plus about an hour when rehearsing in staging |
 | **Impact** | Rolling update, no downtime expected. Migrations run before any new pod starts; if they fail, the old pods keep serving. |
@@ -13,13 +13,15 @@ Both applications are one Helm release (`potj`, chart
 version is two values in `infra/envs/<env>/apps/terraform.tfvars`:
 
 ```hcl
-image_tag     = "0.2.1"         # server and assets, always the same release
-mcp_image_tag = "62008cb2a1f4"  # gomcp, tested with image_tag
+kikos_image_tag = "0.2.2"  # server and assets, always the same release
+mcp_image_tag   = "0.1.0"  # gomcp, tested with kikos_image_tag
 ```
 
-The cluster pulls only from the environment's own registry
-(`rg.nl-ams.scw.cloud/potj-<env>`), so each version is first copied
-there. Run every command from the root of the potj-deploy checkout.
+Nothing is built here: the images are the ones each repository's release
+workflow publishes on ghcr.io. The cluster pulls only from the
+environment's own registry (`rg.nl-ams.scw.cloud/potj-<env>`), so each
+version is first copied there. Run every command from the root of the
+potj-deploy checkout.
 
 ## What happens during an apply
 
@@ -73,20 +75,17 @@ current version to the new one, and look for:
 - **changes to the tables gomcp reads** (prompts in the hub schemas):
   gomcp may need a matching change.
 
-**gomcp** has no releases yet; a version is the commit SHA (12
-characters) of `main`. Read the commits since the current one:
+**gomcp** is published from `simplonbv/potj-mcp` as
+`ghcr.io/simplonbv/potj-mcp:<version>`, its release version without the
+`v`. (That repository has no release workflow yet; until it has, there is
+no gomcp image to upgrade to.) Read its changelog or the commits since the
+current version, and look for new environment variables (they go into the
+chart's `mcp` section) and for changes to the queries against the Django
+tables.
 
 ```sh
-git -C ../gomcp fetch origin
-git -C ../gomcp log --oneline <current mcp_image_tag>..origin/main
-```
-
-Look for new environment variables (they go into the chart's `mcp`
-section) and for changes to the queries against the Django tables.
-
-```sh
-version=0.2.1                                          # prompts-on-the-job, no "v"
-mcp_tag=$(git -C ../gomcp rev-parse --short=12 origin/main)
+version=0.2.2       # prompts-on-the-job, no "v"
+mcp_version=0.1.0   # potj-mcp, no "v"
 ```
 
 **Check**: you can say for this upgrade whether it has migrations, new
@@ -95,9 +94,9 @@ sure, plan the staging rehearsal (step 5).
 
 ## 3. Copy the images to the registry
 
-The server and assets images are published by the release workflow on
-ghcr.io. Copy them, unchanged, into the environment's registry. Your `gh`
-token needs the `read:packages` scope (`gh auth refresh -s read:packages`):
+Copy the published images, unchanged, into the environment's registry.
+Your `gh` token needs the `read:packages` scope
+(`gh auth refresh -s read:packages`):
 
 ```sh
 registry=$(tofu -chdir=infra/envs/$env/platform output -raw registry_endpoint)
@@ -105,34 +104,21 @@ registry=$(tofu -chdir=infra/envs/$env/platform output -raw registry_endpoint)
 gh auth token | docker login ghcr.io -u "$(gh api user -q .login)" --password-stdin
 echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
 
-for img in server assets; do
-  docker buildx imagetools create \
-    --tag "$registry/prompts-on-the-job-$img:$version" \
-    "ghcr.io/simplonbv/prompts-on-the-job/$img:$version"
-done
+copy() { docker buildx imagetools create --tag "$registry/$2" "ghcr.io/simplonbv/$1"; }
+copy "prompts-on-the-job/server:$version" "prompts-on-the-job-server:$version"
+copy "prompts-on-the-job/assets:$version" "prompts-on-the-job-assets:$version"
+copy "potj-mcp:$mcp_version"              "gomcp:$mcp_version"
 ```
 
-gomcp is built from its checkout, for the nodes' `linux/amd64`, and
-pushed directly:
-
-```sh
-git -C ../gomcp checkout --detach "$mcp_tag"
-docker buildx build --platform linux/amd64 --push \
-  -t "$registry/gomcp:$mcp_tag" -f ../gomcp/Containerfile ../gomcp
-```
-
-Until gomcp's `container-image` branch is merged, `main` has no
-`Containerfile`: take `mcp_tag` from that branch instead.
-
-Skip whichever of the two is not changing. Tags are never reused: never
-push a different build under a tag that is already in the registry.
+Skip what is not changing. Tags are never reused: never push a different
+image under a tag that is already in the registry.
 
 **Check**: all three exist, for `linux/amd64`:
 
 ```sh
 docker buildx imagetools inspect "$registry/prompts-on-the-job-server:$version"
 docker buildx imagetools inspect "$registry/prompts-on-the-job-assets:$version"
-docker buildx imagetools inspect "$registry/gomcp:$mcp_tag"
+docker buildx imagetools inspect "$registry/gomcp:$mcp_version"
 ```
 
 For a production upgrade rehearsed in staging, copy to both registries
@@ -145,8 +131,8 @@ On a branch, set the new values in
 
 ```sh
 git switch -c upgrade-$env-$version
-sed -i '' -e "s/^image_tag .*/image_tag     = \"$version\"/" \
-          -e "s/^mcp_image_tag .*/mcp_image_tag = \"$mcp_tag\"/" \
+sed -i '' -e "s/^kikos_image_tag .*/kikos_image_tag = \"$version\"/" \
+          -e "s/^mcp_image_tag .*/mcp_image_tag   = \"$mcp_version\"/" \
   infra/envs/$env/apps/terraform.tfvars    # GNU sed: -i without ''
 tofu -chdir=infra/envs/$env/apps init
 tofu -chdir=infra/envs/$env/apps plan

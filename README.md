@@ -35,9 +35,8 @@ environments/
   local/                values for the k3d cluster + two test municipalities
   production/           *.example.yaml for a managed cluster
 scripts/
-  dev-up.sh             deploy everything on the local cluster
-  build-images.sh       build potj/server, potj/assets, potj/gomcp and
-                        import them into k3d
+  dev-up.sh             deploy everything on the local cluster, with the
+                        published images pulled and imported into k3d
   trust-ca.sh           trust the cluster CA on this machine
   e2e.sh                end-to-end checks (OIDC, MCP, gateway)
   lint.sh               the CI lint checks

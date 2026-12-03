@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Deploy Prompts on the Job on the local haven-container k3d cluster:
 # operators -> namespace + CA -> images -> potj-gateway -> potj-idm -> app.
+# The images are the published ones named in environments/local/app.yaml;
+# nothing is built here. They are pulled with the local docker (log in to
+# ghcr.io first: gh auth token | docker login ghcr.io -u <user> --password-stdin,
+# with the read:packages scope) and imported into k3d, so the cluster needs
+# no pull secret. They are linux/amd64 only: on Apple silicon the docker VM
+# needs amd64 emulation (Rosetta in Docker Desktop or colima --vz-rosetta).
 # The cluster itself comes from haven-container (scripts/cluster-up.sh).
 #
 # Usage: scripts/dev-up.sh
-#   env: NAMESPACE (potj), KUBE_CONTEXT (k3d-haven), SKIP_BUILD (unset),
+#   env: NAMESPACE (potj), KUBE_CONTEXT (k3d-haven), K3D_CLUSTER (haven),
+#        SKIP_PULL (unset),
 #        SKIP_OPERATORS (unset), POD_SECURITY (restricted),
 #        LLM_API_KEY / LLM_BASE_URL / LLM_MODEL (optional, for the assistant)
 set -euo pipefail
@@ -49,9 +56,23 @@ kubectl -n haven get secret haven-ca-root -o jsonpath='{.data.ca\.crt}' | base64
 kubectl -n "${namespace}" create secret generic haven-ca \
   --from-file=ca.crt="${tmp}/ca.crt" --dry-run=client -o yaml | kubectl apply -f -
 
-if [ -z "${SKIP_BUILD:-}" ]; then
-  step "Images"
-  "${root}/scripts/build-images.sh"
+if [ -z "${SKIP_PULL:-}" ]; then
+  step "Images: pull and import into k3d"
+  # The application images exactly as the chart renders them.
+  # (A while loop, not mapfile: macOS ships bash 3.2.)
+  images=()
+  while IFS= read -r image; do
+    images+=("${image}")
+  done < <(
+    helm template potj "${root}/charts/prompts-on-the-job" \
+      --values "${env_dir}/app.yaml" --values "${env_dir}/municipalities.yaml" \
+      | sed -n 's/^ *image: *"\{0,1\}\(ghcr\.io\/simplonbv\/[^"]*\)"\{0,1\} *$/\1/p' \
+      | sort -u
+  )
+  for image in "${images[@]}"; do
+    docker pull --platform linux/amd64 "${image}"
+  done
+  k3d image import -c "${K3D_CLUSTER:-haven}" "${images[@]}"
 fi
 
 step "potj-gateway"

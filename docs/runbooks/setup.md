@@ -22,18 +22,16 @@ with a **Check**; don't go on until it passes.
   - a Scaleway organisation, as its owner (or with IAM rights);
   - access to the registrar of both domains (name servers, DNSSEC);
   - admin rights on `simplonbv/potj-deploy`, and read access to the
-    packages of `simplonbv/prompts-on-the-job` on ghcr.io (the released
-    images) and to `simplonbv/gomcp`;
+    ghcr.io packages of `simplonbv/prompts-on-the-job` and
+    `simplonbv/potj-mcp` (the released images);
   - an API key for the language model.
 - **Tools**: OpenTofu ≥ 1.11, `kubectl`, `helm`, Docker with buildx (or
-  Colima), `gh`, `jq`, `dig`, and the
+  Colima; only to copy images), `gh`, `jq`, `dig`, and the
   [Scaleway CLI](https://github.com/scaleway/scaleway-cli) `scw`. On macOS:
 
   ```sh
   brew install opentofu kubectl helm gh jq scw
   ```
-
-- **Checkouts**: gomcp next to potj-deploy (`../gomcp`), for its image.
 
 ## 2. Passphrases
 
@@ -306,11 +304,11 @@ the team: the `gateway_api` resources then have to go (plan §4.3).
 
 Put the first release in the environment's registry: follow steps 2–3 of
 the [application upgrade runbook](upgrade-apps.md#2-pick-the-versions),
-which copy the released server and assets images from ghcr.io and build
-gomcp (there is no current version to compare with yet). Then set
-`image_tag` and `mcp_image_tag` in
-`infra/envs/$env/apps/terraform.tfvars` to `$version` and `$mcp_tag`, and
-commit.
+which copy the released server, assets and gomcp images from ghcr.io
+(there is no current version to compare with yet). Then set
+`kikos_image_tag` and `mcp_image_tag` in
+`infra/envs/$env/apps/terraform.tfvars` to `$version` and `$mcp_version`,
+and commit.
 
 **Check**: `docker buildx imagetools inspect` finds all three images in
 the Scaleway registry (upgrade runbook, step 3).

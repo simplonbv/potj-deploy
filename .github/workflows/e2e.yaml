@@ -1,16 +1,13 @@
 name: End-to-end
 
-# Creates the haven-container k3d cluster, builds the three images from the
-# sibling repositories, deploys potj-gateway, potj-idm and the app with
-# scripts/dev-up.sh and runs helm test + scripts/e2e.sh.
+# Creates the haven-container k3d cluster, deploys potj-gateway, potj-idm
+# and the app with scripts/dev-up.sh (published images from ghcr.io, as named
+# in environments/local/app.yaml) and runs helm test + scripts/e2e.sh.
 #
-# Private repositories: prompts-on-the-job builds from sibling checkouts of
-# kik-os, kik-prompts, kik-oidc and patterns (cornae/* and simplonbv/*),
-# and gomcp is simplonbv/potj-mcp. The default GITHUB_TOKEN cannot read
-# other private repositories, so this workflow needs a secret
-# POTJ_CHECKOUT_TOKEN: a fine-grained token (or GitHub App token) with
-# "Contents: read" on all of them. Repository names can be overridden with
-# repository variables (see env below).
+# Private repositories: haven-container is checked out with the secret
+# POTJ_CHECKOUT_TOKEN (a fine-grained token or GitHub App token with
+# "Contents: read" on it). The images are pulled with GITHUB_TOKEN; give this
+# repository read access in the settings of each ghcr.io package.
 
 on:
   workflow_dispatch:
@@ -20,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -27,20 +25,12 @@ concurrency:
 
 env:
   HAVEN_REPO: ${{ vars.HAVEN_REPO || 'simplonbv/haven-container' }}
-  POTJ_REPO: ${{ vars.POTJ_REPO || 'simplonbv/prompts-on-the-job' }}
-  GOMCP_REPO: ${{ vars.GOMCP_REPO || 'simplonbv/potj-mcp' }}
-  KIK_OS_REPO: ${{ vars.KIK_OS_REPO || 'cornae/kik-os' }}
-  KIK_PROMPTS_REPO: ${{ vars.KIK_PROMPTS_REPO || 'cornae/kik-prompts' }}
-  KIK_OIDC_REPO: ${{ vars.KIK_OIDC_REPO || 'simplonbv/kik-oidc' }}
-  PATTERNS_REPO: ${{ vars.PATTERNS_REPO || 'cornae/patterns' }}
 
 jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      # Sibling layout as on a developer machine: build-images.sh uses
-      # ../prompts-on-the-job and ../gomcp.
       - uses: actions/checkout@v7.0.1
         with:
           path: potj-deploy
@@ -49,36 +39,9 @@ jobs:
           repository: ${{ env.HAVEN_REPO }}
           path: haven-container
           token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.POTJ_REPO }}
-          path: prompts-on-the-job
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.GOMCP_REPO }}
-          path: gomcp
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.KIK_OS_REPO }}
-          path: kik-os
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.KIK_PROMPTS_REPO }}
-          path: kik-prompts
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.KIK_OIDC_REPO }}
-          path: kik-oidc
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ env.PATTERNS_REPO }}
-          path: patterns
-          token: ${{ secrets.POTJ_CHECKOUT_TOKEN }}
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - uses: azure/setup-helm@v5.1.0
 

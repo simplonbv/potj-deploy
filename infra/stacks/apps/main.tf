@@ -180,7 +180,7 @@ resource "helm_release" "app" {
       image = {
         server = { repository = "${var.registry_endpoint}/prompts-on-the-job-server" }
         assets = { repository = "${var.registry_endpoint}/prompts-on-the-job-assets" }
-        tag    = var.image_tag
+        tag    = var.kikos_image_tag
       }
       mcp = {
         image    = { repository = "${var.registry_endpoint}/gomcp", tag = var.mcp_image_tag }
