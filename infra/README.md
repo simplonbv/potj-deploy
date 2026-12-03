@@ -29,32 +29,12 @@ Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
 | `TF_VAR_state_passphrase` | State encryption; one passphrase per environment, kept in the password manager and the GitHub environment |
 | `TF_VAR_llm_api_key` | `platform`: written to Secret Manager write-only, never stored in the state |
 
-## Bootstrap (once, with organisation credentials)
+## First-time setup
 
-```sh
-cd infra/bootstrap
-export SCW_ACCESS_KEY=... SCW_SECRET_KEY=... SCW_DEFAULT_ORGANIZATION_ID=...
-export TF_VAR_state_passphrase=...
-tofu init && tofu apply
-tofu output project_ids                  # into envs/<env>/platform/terraform.tfvars
-tofu output -json ci_credentials         # into the GitHub environments
-```
-
-Then move the bootstrap state into the production bucket (add a `backend
-"s3"` block like `envs/production/platform/backend.tf` with key
-`bootstrap.tfstate`, and `tofu init -migrate-state`).
-
-Before the first apply, check the permission set names in
-`bootstrap/main.tf` with `scw iam permission-set list`.
-
-## DNS
-
-Each environment has its own domain, as a zone in its own project's
-Scaleway DNS: `promptsonthejob.nl` in production, `promptsonthejob.dev` in
-staging. Register each at Scaleway in that project, or point its name
-servers at Scaleway DNS and create the zone there, before the first
-`platform` apply. `.dev` is on the HSTS preload list, so staging only
-works over HTTPS (it does anyway).
+[SETUP.md](SETUP.md) walks through everything once: passphrases,
+bootstrap (projects, state buckets, IAM), moving the DNS of both domains
+to Scaleway, the first apply of each stage, the database spike, images and
+the Keycloak administrators.
 
 ## Applying an environment
 

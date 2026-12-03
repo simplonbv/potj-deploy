@@ -426,9 +426,9 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 ## 10. Phases
 
 0. **Bootstrap** — create both projects, IAM applications, state
-   buckets; register `promptsonthejob.nl` (production project) and
-   `promptsonthejob.dev` (staging project) at Scaleway, or point their
-   name servers at Scaleway DNS.
+   buckets; move the DNS of `promptsonthejob.nl` (production project) and
+   `promptsonthejob.dev` (staging project) to Scaleway. Step by step in
+   [infra/SETUP.md](../infra/SETUP.md).
 1. **Spikes** (one day, in staging, by hand or a throw-away OpenTofu
    config): PostgreSQL rights of §5.3, File Storage mounted on
    `BASIC3-X` nodes across zones (no POP2 pool),
@@ -496,17 +496,15 @@ Decided 2026-12-03:
 | 1 | Domain | `promptsonthejob.nl` for production; `promptsonthejob.dev` for staging |
 | 2 | RPO | 24 hours (Scaleway's daily backups) is acceptable |
 | 3 | Data location | TEM (fr-par) for mail and Generative APIs (Paris) for the LLM are acceptable |
+| 4 | Valkey | In the cluster, not Scaleway Managed Redis (§6) |
+| 5 | Profile | MVP profile for the next seven months, staging on demand (§13) |
+| 6 | Registrar | Both domains stay at their registrar; their DNS moves to Scaleway as external zones ([infra/SETUP.md](../infra/SETUP.md) step 6) |
 
 Still open:
 
-1. **Registrar**: are `promptsonthejob.nl` and `promptsonthejob.dev`
-   registered (or moved) at Scaleway, or only delegated to Scaleway DNS?
-2. **Nodes**: public IPs on nodes (simpler) or private-only nodes with a
+1. **Nodes**: public IPs on nodes (simpler) or private-only nodes with a
    Public Gateway for egress (smaller attack surface)?
-3. **MVP profile** (§13.1): accept a single-node PostgreSQL,
-   a control plane without SLA, and staging only on demand for the next
-   seven months?
-4. **Registry**: move images to Scaleway Container Registry (proposed) or
+2. **Registry**: move images to Scaleway Container Registry (proposed) or
    keep ghcr.io?
 
 ## 13. Expected monthly costs
@@ -535,9 +533,9 @@ redesign.
 | Valkey | In the cluster (§6) | 0 |
 | File Storage | 25 GB (minimum) | 4.03 |
 | Object Storage, Container Registry, Secret Manager | state, file backups, ~10 GB images, ~25 secrets | ~2 |
-| DNS | `.nl` domain (€9.40/year) + zone ⁴ | 0.78–5.89 |
+| DNS | External zone for `promptsonthejob.nl` ⁴ | 5.11 |
 | Transactional Email, Cockpit | Free tiers | ~0 |
-| **Total** | | **≈ €200–205** |
+| **Total** | | **≈ €205** (+ €5 for the staging zone) |
 
 What the MVP profile gives up, compared with §4–§6:
 
@@ -591,7 +589,8 @@ Notes:
    (zonal) and a "database management" price (regional); the sum is one
    standalone instance (`DB-PLAY2-NANO`: €0.0376 + €0.0056 an hour).
    Check against the console's estimate when creating it.
-4. A DNS zone for a domain registered at Scaleway is probably free; an
-   external zone costs €5.11/month.
+4. The domains stay at their registrar (registration not included). An
+   external zone costs €5.11/month; staging's `promptsonthejob.dev` zone
+   adds the same, permanently, because the zone outlives staging.
 5. For HA the catalog has a "management multi-AZ" line whose use (HA
    standby, read replica, or both) is not documented; hence the range.
