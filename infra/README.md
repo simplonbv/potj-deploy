@@ -26,6 +26,7 @@ Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
 | Variable | Used by |
 | --- | --- |
 | `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` | Scaleway provider and the S3 state backend (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` with the same values) |
+| `SCW_CONFIG_PATH` | A file that does not exist, so no `scw` CLI profile counts as a second source of credentials, region or zone ([SETUP.md](SETUP.md) step 3). Region and zone come only from the provider blocks. |
 | `TF_VAR_state_passphrase` | State encryption; one passphrase per environment, kept in the password manager and the GitHub environment |
 | `TF_VAR_llm_api_key` | `platform`: written to Secret Manager write-only, never stored in the state |
 
@@ -39,6 +40,7 @@ the Keycloak administrators.
 ## Applying an environment
 
 ```sh
+export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"
 export SCW_ACCESS_KEY=... SCW_SECRET_KEY=...
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
 export TF_VAR_state_passphrase=... TF_VAR_llm_api_key=...

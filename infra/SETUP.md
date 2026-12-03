@@ -44,13 +44,27 @@ openssl rand -base64 32   # staging
 ## 3. Organisation API key
 
 In the Scaleway console: **IAM → API keys → Generate API key**, for your own
-user, with *preferred project* left at the default. Then:
+user, with *preferred project* left at the default. The organisation ID is
+under **Organization → Settings**.
+
+Credentials come from environment variables only, and region and zone
+only from the `provider "scaleway"` blocks. Don't run `scw init` for this,
+and keep OpenTofu (and `scw`) away from any existing CLI profile:
 
 ```sh
-scw init   # paste the key; region nl-ams, zone nl-ams-1
+# A file that does not exist: no profile, so no second source for
+# credentials, region or zone.
+export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"
 export SCW_ACCESS_KEY=... SCW_SECRET_KEY=...
-export SCW_DEFAULT_ORGANIZATION_ID=$(scw config get default-organization-id)
+export SCW_DEFAULT_ORGANIZATION_ID=...
 ```
+
+Don't set `SCW_DEFAULT_REGION` or `SCW_DEFAULT_ZONE` either. When a
+setting comes from more than one source (a `config.yaml` profile,
+environment variables, the provider block), the Scaleway provider warns
+"Multiple variable sources detected" and picks one. With a profile that
+holds another key, that may not be the key you meant. `scw` commands below
+pass `region=nl-ams` themselves.
 
 Delete this key when the setup is done; later changes run with the
 per-environment CI keys.
@@ -168,6 +182,8 @@ From here on everything runs with the environment's CI key, not your
 organisation key:
 
 ```sh
+export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"   # see step 3
+unset SCW_DEFAULT_ORGANIZATION_ID
 export SCW_ACCESS_KEY='<production CI access key>' SCW_SECRET_KEY='<…secret key>'
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
 export TF_VAR_state_passphrase='<production passphrase>'
@@ -203,7 +219,7 @@ PostgreSQL items from [README.md](README.md#open-items-phase-1-spikes)
 with a throw-away pod. The secrets come from Secret Manager:
 
 ```sh
-secret() { scw secret version access-by-path secret-name="$1" secret-path=/potj revision=latest_enabled raw=true -o json | jq -r .data | base64 -d; }
+secret() { scw secret version access-by-path secret-name="$1" secret-path=/potj revision=latest_enabled raw=true region=nl-ams -o json | jq -r .data | base64 -d; }
 admin=$(secret potj-db-admin)
 host=$(tofu -chdir=infra/envs/$env/platform output -json postgres | jq -r .host)
 
