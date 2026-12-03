@@ -386,9 +386,10 @@ and in-flight socket messages, nothing durable. No chart change is needed.
   `mcp.` and `auth.promptsonthejob.nl`. Staging uses its own domain,
   `promptsonthejob.dev` (`www.`, `mcp.`, `auth.`), as a zone in the staging
   project, so the two projects share no DNS zone and staging can be
-  created and destroyed without touching production's records. OpenTofu creates the A/AAAA records pointing at the reserved LB
-  IPs, an apex redirect to `www.`, and the TEM records. `.dev` is on the
-  HSTS preload list (HTTPS only), which staging needs anyway.
+  created and destroyed without touching production's records. OpenTofu
+  creates the A/AAAA records pointing at the reserved LB IPs, an apex
+  redirect to `www.`, and the TEM records. `.dev` is on the HSTS preload
+  list (HTTPS only), which staging needs anyway.
 - **TLS**: cert-manager (installed by `addons`) with a Let's Encrypt
   ClusterIssuer using HTTP-01 through the Gateway (cert-manager's
   `enableGatewayAPI`). DNS-01 via `cert-manager-webhook-scaleway` stays an
