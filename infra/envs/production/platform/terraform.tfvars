@@ -1,6 +1,6 @@
 # Production, MVP profile (docs/scaleway.md §13.1). project_id comes from
 # `tofu output project_ids` in infra/bootstrap.
-project_id = "00000000-0000-0000-0000-000000000000"
+project_id = "5a6d1245-2768-45fd-9b4f-28864a84f3b4"
 
 settings = {
   dns_zone              = "promptsonthejob.nl"

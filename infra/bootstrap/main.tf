@@ -11,6 +11,9 @@
 #   export SCW_ACCESS_KEY=... SCW_SECRET_KEY=... SCW_DEFAULT_ORGANIZATION_ID=...
 #   export TF_VAR_state_passphrase=...      # see README
 #   tofu init && tofu apply
+# Once the state is in the production bucket (SETUP.md step 5), the backend
+# needs the production CI key in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY:
+# Object Storage only sees buckets of the API key's preferred project.
 
 terraform {
   required_version = ">= 1.11"
@@ -35,6 +38,19 @@ terraform {
       method   = method.aes_gcm.main
       enforced = true
     }
+  }
+
+  backend "s3" {
+    bucket                      = "potj-production-tfstate"
+    key                         = "bootstrap.tfstate"
+    region                      = "nl-ams"
+    endpoints                   = { s3 = "https://s3.nl-ams.scw.cloud" }
+    use_path_style              = true
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    skip_s3_checksum            = true
   }
 }
 

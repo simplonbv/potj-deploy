@@ -1,6 +1,6 @@
 # Staging on demand (docs/scaleway.md §13.2): applied before a risky change,
 # destroyed afterwards. Same MVP profile as production.
-project_id = "00000000-0000-0000-0000-000000000000"
+project_id = "7bb6ac8e-dbd2-400e-8ba9-de1210ca9ad8"
 
 settings = {
   kubernetes_version = "1.36"

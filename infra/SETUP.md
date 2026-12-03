@@ -106,8 +106,22 @@ tofu output -json ci_credentials | jq .
 1. Put each project ID into `project_id` in
    `infra/envs/<env>/platform/terraform.tfvars`, and commit.
 2. Keep the CI credentials for step 8.
-3. Move the bootstrap state into the production bucket: add to
-   `bootstrap/main.tf`, inside `terraform { }`:
+3. Move the bootstrap state into the production bucket.
+
+   Object Storage looks buckets up in the **preferred project of the API
+   key**. Your organisation key's preferred project is the default
+   project, so it gets `403 Forbidden` on `potj-production-tfstate`. The
+   backend therefore uses the production CI key (preferred project
+   `potj-production`) through the `AWS_*` variables, while the provider
+   keeps your organisation key in `SCW_*`. Export it **before** adding the
+   backend block (`tofu output` stops working until the migration):
+
+   ```sh
+   export AWS_ACCESS_KEY_ID=$(tofu output -json ci_credentials | jq -r .production.access_key)
+   export AWS_SECRET_ACCESS_KEY=$(tofu output -json ci_credentials | jq -r .production.secret_key)
+   ```
+
+   Then add to `bootstrap/main.tf`, inside `terraform { }`:
 
    ```hcl
    backend "s3" {
@@ -124,10 +138,10 @@ tofu output -json ci_credentials | jq .
    }
    ```
 
-   then, with `AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY` and
-   `AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY` exported, run
-   `tofu init -migrate-state`, delete the local `terraform.tfstate*` files
-   and commit.
+   and run `tofu init -migrate-state`. Delete the local
+   `terraform.tfstate*` files and commit. Every later run of `bootstrap`
+   needs the same split: `SCW_*` = organisation key, `AWS_*` = production
+   CI key.
 
 ## 6. Move DNS to Scaleway
 
