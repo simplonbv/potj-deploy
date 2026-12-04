@@ -595,6 +595,25 @@ can still be added later on top of the single node if the budget needs it.
 A full rebuild (destroy and create) remains possible; see infra/README.md
 "Staging".
 
+#### arm64 nodes (tested December 2026: no saving)
+
+The cheapest arm64 type, `BASIC2-A2C-8G` (€25.19 a month against €43.23
+for `BASIC3-X2C-8G`), would save ≈ €18 a node. All of production could
+use it only in a region with it in two or three zones: `fr-par` has it in
+two zones, which would save ≈ €82 a month for production and staging
+together. `nl-ams` offers it only in `nl-ams-1`.
+
+A test pool on staging showed that Kapsule runs `BASIC2-A` nodes, but
+**File Storage does not**: Scaleway's driver (`filestorage-csi-node`)
+runs only on a fixed list of node types, which has `BASIC3-X`, `POP2` and
+`STANDARD2-A` but no `BASIC2-A`. The uploads volume can't be mounted
+there. The qualified arm64 type, `STANDARD2-A2C-8G`, costs €42.78, the
+same as `BASIC3-X2C-8G`. A mixed cluster (uploads on qualified nodes, the
+rest on `BASIC2-A`) would save one node at most (≈ €18) for multi-arch
+images and two architectures in one cluster. So: amd64, in `nl-ams`.
+Reconsider if `BASIC2-A` gets File Storage support (the driver's node
+affinity in `kube-system`).
+
 ### 13.3 After the MVP (full profile)
 
 | Step | €/month |
