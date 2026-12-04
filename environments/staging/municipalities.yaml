@@ -18,11 +18,11 @@ municipalities:
     emailDomains: [simplon.biz]
     idp:
       type: oidc
-      issuer: https://auth.simplon.biz
-      clientId: 402487783786086903
+      issuer: https://login.simplon.biz
+      clientId: "402487783786086903"
       clientSecretRef: { name: idp-simplon, key: clientSecret }
       config:
         authorizationUrl: https://login.simplon.biz/oauth/v2/authorize
         tokenUrl: https://login.simplon.biz/oauth/v2/token
         jwksUrl: https://login.simplon.biz/oauth/v2/keys
-        logoutUrl: https://login.simplon.biz/oauth/v2/revoke
+        logoutUrl: https://login.simplon.biz/oidc/v1/end_session
