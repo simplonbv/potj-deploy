@@ -164,6 +164,12 @@ realm defaults, so keycloak-config-cli updates those instead of adding more. */}
 {{- $type := $idp.type | default "oidc" }}
 {{- $config := dict "hideOnLogin" "true" "syncMode" "IMPORT" }}
 {{- if eq $type "oidc" }}
+{{- /* An unquoted numeric client ID (Zitadel's, for example) is read as a
+float and silently rounded: 402487783786086903 becomes 402487783786086900.
+Refuse anything but a string. */}}
+{{- if not (kindIs "string" $idp.clientId) }}
+{{- fail (printf "municipality %q: idp.clientId must be a string; quote it in the municipality list (clientId: \"…\")" $m.slug) }}
+{{- end }}
 {{- $_ := set $config "issuer" ($idp.issuer | default "") }}
 {{- $_ := set $config "clientId" ($idp.clientId | default "") }}
 {{- $_ := set $config "clientAuthMethod" "client_secret_post" }}

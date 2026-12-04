@@ -107,7 +107,7 @@ git switch -c municipality-$slug
        idp:
          type: oidc
          issuer: https://login.microsoftonline.com/<tenant ID>/v2.0
-         clientId: <client ID>
+         clientId: "<client ID>"   # always quoted: a numeric ID would be rounded
          clientSecretRef: {name: idp-den-haag, key: clientSecret}
          config:
            authorizationUrl: <authorization_endpoint>
@@ -115,6 +115,13 @@ git switch -c municipality-$slug
            jwksUrl: <jwks_uri>
            logoutUrl: <end_session_endpoint>
    ```
+
+   Take `issuer` and the endpoints from the IdP's discovery document
+   (step 2), not from documentation: `issuer` must equal the `iss` in the
+   IdP's tokens, and `logoutUrl` is the `end_session_endpoint`, not the
+   token revocation endpoint. Quote `clientId`: some IdPs (Zitadel, for
+   one) use long numeric IDs, which YAML would read as a number and round.
+   The chart refuses an unquoted one.
 
 2. Add the secret's name to `idp_secret_names` in the `settings` block of
    `infra/envs/$env/platform/terraform.tfvars`:

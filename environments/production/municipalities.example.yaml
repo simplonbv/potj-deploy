@@ -8,7 +8,7 @@ municipalities:
     idp:
       type: oidc
       issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0
-      clientId: 00000000-0000-0000-0000-000000000000
+      clientId: "00000000-0000-0000-0000-000000000000"   # always quoted
       clientSecretRef: {name: idp-voorbeeld, key: clientSecret}
       # Keycloak does not discover OIDC endpoints on import: give them here.
       config:
