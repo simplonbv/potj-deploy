@@ -383,8 +383,8 @@ bootstrap admin user is gone.
 
 ## 16. The first municipality
 
-Follow "Onboarding a municipality" in
-[infra/README.md](../../infra/README.md#onboarding-a-municipality). Until a
+Follow the runbook
+[Provision a new municipality](add-municipality.md). Until a
 municipality is listed, nobody can sign in through OIDC: that is expected.
 
 **Check**: a user of that municipality can sign in at

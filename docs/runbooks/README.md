@@ -8,6 +8,7 @@ layout in [infra/README.md](../../infra/README.md).
 | --- | --- |
 | [Initial setup](setup.md) | Once: from an empty Scaleway organisation to production |
 | [Upgrade the applications](upgrade-apps.md) | A new prompts-on-the-job release or gomcp build |
+| [Provision a new municipality](add-municipality.md) | A municipality signs up with its own identity provider |
 
 Every runbook starts with a summary (when, who, duration, impact), gives
 each step a **Check** to pass before going on, says where to **Stop**, and

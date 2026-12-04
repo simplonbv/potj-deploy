@@ -180,7 +180,8 @@ Start from `environments/production/*.example.yaml`.
 ## Onboarding a municipality
 
 One pull request changes `environments/<env>/municipalities.yaml` (plus the
-IdP client Secret, created out of git):
+IdP client Secret, created out of git). On Scaleway, follow the runbook
+[Provision a new municipality](docs/runbooks/add-municipality.md).
 
 ```yaml
 municipalities:

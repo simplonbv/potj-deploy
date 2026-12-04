@@ -94,13 +94,8 @@ bootstrap stay in the project (`eso-credentials`, `registry-pull`,
 
 ## Onboarding a municipality
 
-1. Add the entry to `environments/<env>/municipalities.yaml`.
-2. Add its `clientSecretRef.name` to `idp_secret_names` in
-   `envs/<env>/platform/terraform.tfvars`; apply `platform`, then write the
-   client secret into that Secret Manager secret (console or
-   `scw secret version create`).
-3. Apply `apps`: ESO syncs the secret, the app's setup Job creates the
-   hub, the idm release's Job creates the organization and IdP.
+See the runbook
+[Provision a new municipality](../docs/runbooks/add-municipality.md).
 
 ## Recovering a stuck release
 

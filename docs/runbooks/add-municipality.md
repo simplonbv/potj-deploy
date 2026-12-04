@@ -1,0 +1,267 @@
+# Runbook: provision a new municipality
+
+| | |
+| --- | --- |
+| **When** | A municipality signs up and its users should sign in with their own identity provider (IdP) |
+| **Who** | Someone with the environment's CI key and state passphrase, working with the municipality's IdP administrator; a second person reviews the pull request |
+| **Duration** | About an hour of work, plus the time the municipality needs to register the application in its IdP |
+| **Impact** | None for existing municipalities. The Keycloak realm and the app are reconfigured in place. |
+| **Result** | A hub (`org_<slug>` schema) in the app and a Keycloak organization that sends the municipality's e-mail domains to its own IdP |
+
+A municipality is one entry in `environments/<env>/municipalities.yaml`.
+The same file drives both sides:
+
+- **Keycloak** (`potj-idm` release): the realm config Job creates an
+  organization per entry, with its e-mail domains and an OIDC identity
+  provider. Users who enter an address in one of those domains are sent to
+  that IdP; their tokens carry `organization: <slug>`.
+- **App** (`potj` release): the setup Job (`potj_hubs_sync`) creates the
+  hub and its schema `org_<slug>`, and grants `potj_app` and `potj_mcp`
+  access to it.
+
+The IdP client secret never goes into git. It lives in Secret Manager as
+`idp-<slug>`, and External Secrets copies it into the cluster for the
+realm config Job.
+
+This runbook covers OpenID Connect, for example Microsoft Entra ID. The
+chart also accepts `type: saml`, but no SAML IdP has been tested yet.
+
+## 1. Agree on the slug
+
+The slug identifies the municipality everywhere: hub slug, Keycloak
+organization alias, `organization` claim and schema name (`org_` + slug,
+`-` → `_`). It **can't be changed later** without moving data.
+
+- lower case letters, digits and `-`, for example `den-haag`;
+- usually the municipality's name without "Gemeente".
+
+**Check**: the slug is not in `environments/production/municipalities.yaml`
+yet, and the team agrees on it.
+
+## 2. Exchange details with the municipality
+
+Send the municipality's IdP administrator what to register: a
+confidential web application (in Entra ID: *App registrations → New
+registration*, platform *Web*) with:
+
+| Setting | Value |
+| --- | --- |
+| Redirect URI | `https://auth.promptsonthejob.nl/realms/potj/broker/<slug>/endpoint` |
+| Front-channel logout / post-logout redirect URI | `https://auth.promptsonthejob.nl/realms/potj/broker/<slug>/endpoint/logout_response` |
+| Scopes | `openid email profile` |
+| Claims | `email` in the ID token, with the user's address in the municipality's domain (in Entra ID: optional claim `email`) |
+| Client authentication | Client secret (sent in the request body) |
+
+Ask back:
+
+- the e-mail domains its users sign in with, for example `denhaag.nl`;
+- the **issuer** URL (in Entra ID:
+  `https://login.microsoftonline.com/<tenant ID>/v2.0`);
+- the **client ID**;
+- the **client secret**, through the password manager or another
+  encrypted channel, never by e-mail or chat;
+- the endpoint URLs. Keycloak does not discover them when it imports the
+  realm, so they go into the entry. They are in the IdP's
+  `<issuer>/.well-known/openid-configuration`:
+
+  ```sh
+  issuer=https://login.microsoftonline.com/<tenant ID>/v2.0
+  curl -s "$issuer/.well-known/openid-configuration" \
+    | jq '{authorization_endpoint, token_endpoint, jwks_uri, end_session_endpoint}'
+  ```
+
+**Check**: you have the domains, issuer, client ID, endpoints and the
+secret, and the discovery document's `issuer` equals the issuer you were
+given.
+
+## 3. Credentials
+
+Start with the credentials block of the
+[setup runbook, step 8](setup.md#8-credentials-for-the-environment), for
+the environment you change (`env=staging` or `env=production`), and:
+
+```sh
+export KUBECONFIG=~/.kube/potj-$env
+slug=den-haag     # from step 1
+```
+
+**Check**: `kubectl -n potj get deploy` lists `potj-web`.
+
+## 4. Change the configuration
+
+On a branch:
+
+```sh
+git switch -c municipality-$slug
+```
+
+1. Add the entry to `environments/$env/municipalities.yaml`:
+
+   ```yaml
+   municipalities:
+     # … existing entries …
+     - slug: den-haag
+       name: Gemeente Den Haag
+       active: true
+       emailDomains: [denhaag.nl]
+       idp:
+         type: oidc
+         issuer: https://login.microsoftonline.com/<tenant ID>/v2.0
+         clientId: <client ID>
+         clientSecretRef: {name: idp-den-haag, key: clientSecret}
+         config:
+           authorizationUrl: <authorization_endpoint>
+           tokenUrl: <token_endpoint>
+           jwksUrl: <jwks_uri>
+           logoutUrl: <end_session_endpoint>
+   ```
+
+2. Add the secret's name to `idp_secret_names` in the `settings` block of
+   `infra/envs/$env/platform/terraform.tfvars`:
+
+   ```hcl
+   idp_secret_names = ["idp-den-haag"]
+   ```
+
+   The name must be the entry's `clientSecretRef.name`.
+
+**Check**: both files mention the same `idp-<slug>`, and the plans below
+show nothing else changing.
+
+```sh
+tofu -chdir=infra/envs/$env/platform plan   # adds scaleway_secret "idp-<slug>" only
+```
+
+Commit, push and open a pull request with the municipality's name, slug
+and domains in the description. The client secret is not in it.
+
+## 5. Create the secret
+
+After review, apply `platform`. It creates the secret `idp-<slug>` in
+Secret Manager, without a value:
+
+```sh
+tofu -chdir=infra/envs/$env/platform apply
+```
+
+Write the client secret into it, without putting it on the command line
+or in the shell history:
+
+```sh
+id=$(scw secret secret list region=nl-ams project-id=$project_id name=idp-$slug -o json | jq -r '.[0].id')
+f=$(mktemp); read -rs -p 'Client secret: ' s; printf '%s' "$s" > "$f"; unset s; echo
+scw secret version create "$id" data=@"$f" region=nl-ams >/dev/null; rm -f "$f"
+```
+
+(Or in the console: **Secret Manager → `idp-<slug>` → Add version**.)
+The value is the bare secret, not JSON.
+
+**Check**: the secret has one enabled version:
+
+```sh
+scw secret version list "$id" region=nl-ams -o json | jq -r '.[] | "\(.revision) \(.status)"'
+```
+
+**Stop** if `apps` is applied before this: the realm config Job then
+finds no Kubernetes Secret and fails (see [If it fails](#if-it-fails)).
+
+## 6. Apply the apps
+
+Merge the pull request, then from an up-to-date `main`:
+
+```sh
+git switch main && git pull
+tofu -chdir=infra/envs/$env/apps apply
+```
+
+The plan creates the `idp-<slug>` ExternalSecret and updates the
+`potj-idm` and `potj` releases. During the apply:
+
+1. External Secrets creates the Kubernetes Secret `idp-<slug>`;
+2. the `potj-idm-config` Job adds the organization and its IdP to the
+   realm;
+3. the `potj-setup` Job creates the hub and schema `org_<slug>`.
+
+Watch it in a second terminal:
+
+```sh
+kubectl -n potj get externalsecret idp-$slug
+kubectl -n potj logs -f job/potj-idm-config
+kubectl -n potj logs -f job/potj-setup
+```
+
+**Check**: the apply ends with `Apply complete!` and `helm test` passed.
+
+## 7. Verify
+
+In the cluster:
+
+```sh
+kubectl -n potj get externalsecret idp-$slug     # SecretSynced, Ready True
+kubectl -n potj logs job/potj-setup | grep -i "$slug"
+```
+
+In Keycloak (`https://auth.<domain>/admin/`, realm `potj`):
+
+- **Organizations → `<slug>`**: enabled, the e-mail domains verified,
+  identity provider `<slug>` linked;
+- **Identity providers → `<slug>`**: enabled, with the issuer and client
+  ID from step 2.
+
+Then with a test user of the municipality:
+
+1. Open `https://www.<domain>/`, enter an address in the municipality's
+   domain. You should be sent to the municipality's IdP, not to a
+   password form.
+2. After signing in there, you land in the municipality's hub.
+3. Connect an MCP client to `https://mcp.<domain>/mcp` with the same
+   user, and list the prompts: only this municipality's prompts.
+
+**Check**: all three work. Tell the municipality it is live, and record
+the date and slug in the team's onboarding log.
+
+## If it fails
+
+**The `potj-idm-config` Job fails with a missing Secret** (`secret
+"idp-<slug>" not found`, or its pod stays in `CreateContainerConfigError`):
+the Secret Manager secret has no version yet, so External Secrets could not
+create the Kubernetes Secret. Do step 5, wait for the ExternalSecret to be
+`Ready` (or force it:
+`kubectl -n potj annotate externalsecret idp-$slug force-sync=$(date +%s) --overwrite`),
+then apply `apps` again.
+
+**The Job fails on the realm import**: its log names the setting. Usually
+an endpoint URL or the issuer; fix the entry in a new pull request and
+apply `apps` again.
+
+**Sign-in shows a Keycloak error after the IdP**: check the
+municipality's side first: the redirect URI must match exactly, and the
+ID token must carry `email`. **Events → User events** in the Keycloak
+admin console show the broker error.
+
+**Sign-in works but the app says the organisation is not available**: the
+hub is missing or inactive. Check the `potj-setup` log and that the
+entry has `active: true`.
+
+To back out, deactivate the municipality as below rather than removing
+its entry: that is the path the Jobs are built for.
+
+## Deactivating a municipality
+
+Set `active: false` on its entry and apply `apps`. The organization and
+IdP are disabled, so nobody of that municipality can sign in, and the hub
+is deactivated. No data is deleted: the schema `org_<slug>` and its
+uploads stay. Keep the entry in the list with `active: false`; deleting
+the data is a separate decision, outside this runbook.
+
+## Completion checklist
+
+- [ ] Slug agreed
+- [ ] Application registered in the municipality's IdP with the redirect URI
+- [ ] Entry and `idp_secret_names` merged
+- [ ] Client secret in Secret Manager, nowhere else
+- [ ] `apps` applied, `helm test` passed
+- [ ] Organization and IdP enabled in Keycloak
+- [ ] Test user signed in through the municipality's IdP and saw the hub
+- [ ] MCP shows only this municipality's prompts
+- [ ] Municipality told; onboarding logged
