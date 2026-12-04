@@ -10,6 +10,11 @@ name: Staging
 #   PR holding staging gives it up (label removed, or closed unmerged),
 #   unless another open PR holds staging.
 #
+# A deploy is skipped when the charts and OpenTofu configuration (charts/,
+# environments/, infra/, platform/; Markdown aside) are the same as in the
+# commit staging runs: the latest successful deployment of the `staging`
+# environment. A manual run always deploys.
+#
 # Secrets come from the GitHub environment `staging`: SCW_ACCESS_KEY,
 # SCW_SECRET_KEY (the staging CI key), STATE_PASSPHRASE, LLM_API_KEY.
 # Pull requests from forks get no secrets and are refused.
@@ -27,6 +32,8 @@ permissions:
 
 env:
   LABEL: deploy-staging
+  # What a deploy depends on (git pathspecs).
+  DEPLOY_PATHS: charts environments infra platform :(exclude)*.md
 
 jobs:
   decide:
@@ -34,6 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      deployments: read
       pull-requests: write
     # Label changes one at a time, so a take-over sees the current holders.
     concurrency:
@@ -63,6 +71,54 @@ jobs:
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           skip() { echo "$1"; out deploy false; }
 
+          # Whether staging needs <sha>: 0 = deploy, 1 = same configuration
+          # as staging runs (sets DEPLOYED). In doubt, deploy.
+          DEPLOYED=""
+          needs_deploy() {
+            local target="$1" id state deployed files d
+            [ "$EVENT" != workflow_dispatch ] || { echo "Manual run: always deploy."; return 0; }
+            id="$(gh api "repos/$REPO/deployments?environment=staging&per_page=1" -q '.[0].id // empty')"
+            [ -n "$id" ] || { echo "No earlier deployment to staging."; return 0; }
+            deployed="$(gh api "repos/$REPO/deployments/$id" -q .sha)"
+            state="$(gh api "repos/$REPO/deployments/$id/statuses" -q '.[0].state // empty')"
+            if [ "$state" != success ]; then
+              echo "The last deployment (${deployed:0:12}) is ${state:-without a status}: deploy."
+              return 0
+            fi
+            if [ "$deployed" != "$target" ]; then
+              d="$(mktemp -d)"
+              git -C "$d" init -q
+              if ! git -C "$d" fetch -q --depth=1 --no-tags "https://github.com/${REPO}" "$deployed" "$target"; then
+                echo "Can't fetch ${deployed:0:12} and ${target:0:12} to compare: deploy."
+                return 0
+              fi
+              # shellcheck disable=SC2086  # DEPLOY_PATHS is a list of pathspecs
+              files="$(git -C "$d" diff --name-only "$deployed" "$target" -- $DEPLOY_PATHS)"
+              if [ -n "$files" ]; then
+                echo "Changed since ${deployed:0:12}:"; echo "$files"
+                return 0
+              fi
+            fi
+            DEPLOYED="$deployed"
+            return 1
+          }
+
+          # Deploy <sha> for <pr> ("" for main) unless staging already runs
+          # the same configuration.
+          target() {
+            local sha="$1" pr="$2" what="main"
+            [ -z "$pr" ] || what="#${pr}"
+            if needs_deploy "$sha"; then
+              echo "Deploying ${what} @ ${sha}"
+              out deploy true; out ref "$sha"; out pr "$pr"
+              return
+            fi
+            local msg="Not deploying ${what} @ \`${sha:0:12}\`: its charts and OpenTofu configuration are the same as what staging runs (\`${DEPLOYED:0:12}\`)."
+            echo "$msg" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ -z "$pr" ] || gh pr comment "$pr" -R "$REPO" --body "$msg"
+            out deploy false
+          }
+
           # Open PRs other than this one that hold staging.
           holders() {
             gh pr list -R "$REPO" --state open --label "$LABEL" --json number -q '.[].number' \
@@ -78,8 +134,7 @@ jobs:
             fi
             local sha="$1"
             [ -n "$sha" ] || sha="$(gh api "repos/$REPO/commits/main" -q .sha)"
-            echo "Deploying main @ ${sha}"
-            out deploy true; out ref "$sha"; out pr ""
+            target "$sha" ""
           }
 
           deploy_pr() {
@@ -89,8 +144,7 @@ jobs:
               skip "PR #${PR} comes from a fork (${HEAD_REPO})."
               return
             fi
-            echo "Deploying PR #${PR} @ ${HEAD_SHA}"
-            out deploy true; out ref "$HEAD_SHA"; out pr "$PR"
+            target "$HEAD_SHA" "$PR"
           }
 
           case "${EVENT}/${ACTION}" in
