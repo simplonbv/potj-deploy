@@ -16,9 +16,12 @@ locals {
   env_dir   = "${local.repo_root}/environments/${var.env}"
   namespace = var.namespace
 
+  # Relative to the stage directory (path.module is relative too), so the
+  # path in the state is the same on every machine: an absolute path made
+  # each workstation and the CI runner see changed charts.
   charts = {
     for c in ["potj-gateway", "potj-idm", "prompts-on-the-job"] :
-    c => "${local.repo_root}/charts/${c}"
+    c => "${path.module}/../../../charts/${c}"
   }
   # helm_release does not see template changes in a local chart unless its
   # version changes (provider issue #515): pass a hash of the chart files.
