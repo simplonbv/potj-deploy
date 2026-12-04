@@ -197,7 +197,8 @@ resource "helm_release" "app" {
           KIK_EMAIL_USE_TLS = "1"
         }
       }
-      persistence = { storageClass = "sfs-standard", size = "25Gi" }
+      # File Storage sizes are whole gigabytes (10^9 bytes): "25G", not "25Gi".
+      persistence = { storageClass = "sfs-standard", size = "25G" }
       postgresql = {
         mode = "external"
         external = merge(
@@ -249,7 +250,18 @@ resource "local_sensitive_file" "kubeconfig" {
   file_permission = "0600"
 }
 
+# File Storage ignores fsGroup on ReadWriteMany volumes: give the uploads
+# volume to the web pods' UID once it is bound (see the script).
+resource "terraform_data" "media_permissions" {
+  triggers_replace = [helm_release.app.metadata.revision]
+  provisioner "local-exec" {
+    environment = { KUBECONFIG = local_sensitive_file.kubeconfig.filename }
+    command     = "${path.module}/media-permissions.sh ${local.namespace} potj-media 999"
+  }
+}
+
 resource "terraform_data" "verify" {
+  depends_on = [terraform_data.media_permissions]
   triggers_replace = [
     helm_release.app.metadata.revision,
     helm_release.idm.metadata.revision,

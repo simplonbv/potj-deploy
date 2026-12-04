@@ -36,10 +36,13 @@ provider "scaleway" {
 module "platform" {
   source = "../../../stacks/platform"
 
-  env                        = "staging"
-  kubernetes_version         = var.settings.kubernetes_version
-  control_plane_type         = try(var.settings.control_plane_type, "kapsule")
-  node_type                  = try(var.settings.node_type, "BASIC3-X2C-8G")
+  env                = "staging"
+  kubernetes_version = var.settings.kubernetes_version
+  control_plane_type = try(var.settings.control_plane_type, "kapsule")
+  node_type          = try(var.settings.node_type, "BASIC3-X2C-8G")
+  # BASIC3 is not offered in nl-ams-3 (checked 2026-12-04:
+  # scw instance server-type list zone=nl-ams-3).
+  node_type_overrides        = try(var.settings.node_type_overrides, { "nl-ams-3" = "POP2-2C-8G" })
   pool_min_size              = try(var.settings.pool_min_size, 1)
   pool_max_size              = try(var.settings.pool_max_size, 2)
   postgres_node_type         = try(var.settings.postgres_node_type, "DB-PLAY2-NANO")

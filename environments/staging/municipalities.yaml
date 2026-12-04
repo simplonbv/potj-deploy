@@ -2,4 +2,13 @@
 # environments/production/municipalities.example.yaml. Each
 # clientSecretRef.name needs a matching entry in idp_secret_names
 # (infra/envs/staging/platform/terraform.tfvars).
-municipalities: []
+
+municipalities:
+  - slug: leiden
+    name: Gemeente Leiden
+    active: false
+    emailDomains: [leiden.nl]
+  - slug: nijmegen
+    name: Gemeente Nijmegen
+    active: false
+    emailDomains: [nijmegen.nl]

@@ -33,6 +33,12 @@ variable "node_type" {
   type        = string
 }
 
+variable "node_type_overrides" {
+  description = "Node type per zone where node_type is not offered (zone => type)."
+  type        = map(string)
+  default     = {}
+}
+
 variable "pool_min_size" {
   type = number
 }
@@ -73,7 +79,7 @@ resource "scaleway_k8s_pool" "zone" {
   cluster_id             = scaleway_k8s_cluster.this.id
   name                   = "pool-${each.key}"
   zone                   = each.key
-  node_type              = var.node_type
+  node_type              = lookup(var.node_type_overrides, each.key, var.node_type)
   size                   = var.pool_min_size
   min_size               = var.pool_min_size
   max_size               = var.pool_max_size

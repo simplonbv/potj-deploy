@@ -51,9 +51,16 @@ locals {
   }
 }
 
+# Scaleway requires at least one digit, upper case, lower case and special
+# character, for the instance and for users. The special characters are
+# URL-safe: passwords go into DSNs (gomcp) unescaped.
 resource "random_password" "instance_admin" {
-  length  = 32
-  special = false
+  length           = 32
+  min_upper        = 2
+  min_lower        = 2
+  min_numeric      = 2
+  min_special      = 2
+  override_special = "-_."
 }
 
 resource "scaleway_rdb_instance" "this" {
@@ -98,8 +105,12 @@ resource "scaleway_rdb_database" "db" {
 resource "random_password" "user" {
   for_each = local.users
   length   = 32
-  # URL-safe: the MCP password goes into gomcp's DSN.
-  special = false
+  # Same rules as instance_admin; URL-safe for gomcp's DSN.
+  min_upper        = 2
+  min_lower        = 2
+  min_numeric      = 2
+  min_special      = 2
+  override_special = "-_."
 }
 
 resource "scaleway_rdb_user" "user" {

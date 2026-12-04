@@ -19,15 +19,16 @@ module "network" {
 }
 
 module "kapsule" {
-  source             = "../../modules/kapsule"
-  name               = local.name
-  kubernetes_version = var.kubernetes_version
-  control_plane_type = var.control_plane_type
-  private_network_id = module.network.private_network_id
-  zones              = var.zones
-  node_type          = var.node_type
-  pool_min_size      = var.pool_min_size
-  pool_max_size      = var.pool_max_size
+  source              = "../../modules/kapsule"
+  name                = local.name
+  kubernetes_version  = var.kubernetes_version
+  control_plane_type  = var.control_plane_type
+  private_network_id  = module.network.private_network_id
+  zones               = var.zones
+  node_type           = var.node_type
+  node_type_overrides = var.node_type_overrides
+  pool_min_size       = var.pool_min_size
+  pool_max_size       = var.pool_max_size
 }
 
 module "postgres" {

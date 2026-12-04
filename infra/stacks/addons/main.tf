@@ -106,14 +106,13 @@ resource "helm_release" "traefik" {
     gatewayClass = { enabled = true, name = "traefik" }
     gateway      = { enabled = false }
     service = {
-      type = "LoadBalancer"
       annotations = {
         "service.beta.kubernetes.io/scw-loadbalancer-zone"              = var.lb_zone
         "service.beta.kubernetes.io/scw-loadbalancer-type"              = "LB-S"
         "service.beta.kubernetes.io/scw-loadbalancer-ip-ids"            = join(",", var.lb_ip_ids)
         "service.beta.kubernetes.io/scw-loadbalancer-flexible-ip-types" = "ipv4,ipv6"
       }
-      spec = { ipFamilyPolicy = "PreferDualStack" }
+      spec = { type = "LoadBalancer", ipFamilyPolicy = "PreferDualStack" }
     }
   })]
   depends_on = [kustomization_resource.gateway_api]

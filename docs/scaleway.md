@@ -525,7 +525,7 @@ redesign.
 | Item | Configuration | €/month |
 | --- | --- | ---: |
 | Kapsule control plane | Mutualized (one API replica, no SLA) | 0 |
-| Nodes | 3 × `BASIC3-X2C-8G`, one per zone ¹ | 129.69 |
+| Nodes | 2 × `BASIC3-X2C-8G` (`nl-ams-1`, `nl-ams-2`) + 1 × `POP2-2C-8G` (`nl-ams-3`) ¹ | 140.12 |
 | Node root volumes | 3 × 20 GB SBS 5K ² | 5.69 |
 | Load balancer | LB-S + flexible IPv4 (IPv6 free) | 20.44 |
 | PostgreSQL | `DB-PLAY2-NANO`, standalone, no read replica (`mcp.database.target: primary`) ³ | 31.54 |
@@ -535,7 +535,7 @@ redesign.
 | Object Storage, Container Registry, Secret Manager | state, file backups, ~10 GB images, ~25 secrets | ~2 |
 | DNS | External zone for `promptsonthejob.nl` ⁴ | 5.11 |
 | Transactional Email, Cockpit | Free tiers | ~0 |
-| **Total** | | **≈ €205** (+ €5 for the staging zone) |
+| **Total** | | **≈ €215** (+ €5 for the staging zone) |
 
 What the MVP profile gives up, compared with §4–§6:
 
@@ -546,7 +546,7 @@ What the MVP profile gives up, compared with §4–§6:
 | PostgreSQL standalone `DB-PLAY2-NANO` instead of HA `DB-PRO2-XXS` | 90–125 | A node failure or maintenance means downtime until Scaleway restores the instance; the 24-hour RPO stays as decided |
 | No read replica | 77 | MCP reads from the primary; fine at MVP load |
 | Valkey in the cluster instead of managed Redis HA | 55 | A Valkey restart drops cache and in-flight socket messages only (§6) |
-| `BASIC3-X2C-8G` instead of `POP2-2C-8G` nodes | 31 | Shared-vCPU cost-optimised type; same 2 vCPU / 8 GB |
+| `BASIC3-X2C-8G` instead of `POP2-2C-8G` nodes, where offered | 21 | Shared-vCPU cost-optimised type; same 2 vCPU / 8 GB |
 
 The Haven-relevant parts stay: three nodes in three zones, RWX storage,
 log aggregation, cert-manager.
@@ -579,10 +579,10 @@ Production on the full profile (with Valkey in the cluster) is
 
 Notes:
 
-1. `BASIC3-X` is on Scaleway's list of node types qualified for File
-   Storage, but the Kapsule how-to says the driver needs at least one POP2
-   pool. Verify in the phase 1 spike; if a POP2 pool is required, one of
-   the three pools becomes `POP2-2C-8G` (+€10).
+1. `BASIC3-X` is not offered in `nl-ams-3` (and was out of stock in
+   `nl-ams-1` on 2026-12-04), so that zone's pool is `POP2-2C-8G`
+   (`node_type_overrides`). That also gives File Storage the POP2 pool the
+   Kapsule how-to asks for.
 2. The default root volume of a Kapsule node is not documented; 20 GB is
    Scaleway's recommended minimum.
 3. The catalog splits a managed database into a "database node" price

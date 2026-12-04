@@ -26,6 +26,12 @@ variable "node_type" {
   default = "BASIC3-X2C-8G"
 }
 
+variable "node_type_overrides" {
+  description = "Node type per zone where node_type is not offered (zone => type)."
+  type        = map(string)
+  default     = {}
+}
+
 variable "pool_min_size" {
   type    = number
   default = 1

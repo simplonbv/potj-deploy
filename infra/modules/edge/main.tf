@@ -92,8 +92,9 @@ output "domain" {
 }
 
 output "lb_ip_ids" {
+  # The annotation takes bare UUIDs; the provider IDs are "<zone>/<uuid>".
   description = "For the scw-loadbalancer-ip-ids annotation."
-  value       = [scaleway_lb_ip.v4.id, scaleway_lb_ip.v6.id]
+  value       = [for ip in [scaleway_lb_ip.v4, scaleway_lb_ip.v6] : element(split("/", ip.id), 1)]
 }
 
 output "lb_ipv4" {

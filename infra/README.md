@@ -88,15 +88,20 @@ then apply `apps` again.
 
 ## Open items (phase 1 spikes)
 
-- PostgreSQL: the chart's `db-init` runs `GRANT CONNECT`, which Scaleway
-  does not allow on console-managed databases; CONNECT already comes from
-  the `readwrite`/`readonly` privileges set here. Check whether `db-init`
-  fails, and whether `potj_admin` may `CREATE EXTENSION vector`, `CREATE
-  SCHEMA` and `ALTER DEFAULT PRIVILEGES`.
-- `sslmode=verify-full` against the private IP (certificate names), and
-  Keycloak with `sslmode=require` until its JDBC URL gets the CA.
-- File Storage on `BASIC3-X` nodes without a POP2 pool.
-- Gateway API CRDs: whether Kapsule's Cilium already installs them.
-- The ESO Scaleway provider (alpha) with `name:` keys and JSON properties.
+Settled on staging (2026-12-04):
+
+- PostgreSQL: `potj_admin` may `CREATE EXTENSION vector`, `CREATE
+  SCHEMA` and `ALTER DEFAULT PRIVILEGES`; the chart's `GRANT CONNECT` only
+  warns. `db-init` and the migrations run.
+- `sslmode=verify-full` against the private IP works for the app.
+- File Storage works on `BASIC3-X` nodes with one `POP2` pool. It ignores
+  `fsGroup` on ReadWriteMany volumes; the apps stage hands the uploads
+  volume to UID 999 (`stacks/apps/media-permissions.sh`).
+- Gateway API CRDs install without conflicting with Kapsule's Cilium.
+- The ESO Scaleway provider (alpha) syncs all secrets.
+
+Still open:
+
+- Keycloak with `sslmode=require` until its JDBC URL gets the CA.
 - Client IP behind the load balancer (PROXY protocol) for Keycloak's
   brute-force detection.

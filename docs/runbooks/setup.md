@@ -23,8 +23,8 @@ with a **Check**; don't go on until it passes.
   - access to the registrar of both domains (name servers, DNSSEC);
   - admin rights on `simplonbv/potj-deploy`;
   - an API key for the language model.
-- **Tools**: OpenTofu ≥ 1.11, `kubectl`, `helm`, Docker with buildx (or
-  Colima; only to copy images), `gh`, `jq`, `dig`, and the
+- **Tools**: OpenTofu ≥ 1.11, `kubectl`, `helm`, Docker (or Colima; only
+  to copy images), `gh`, `jq`, `dig`, and the
   [Scaleway CLI](https://github.com/scaleway/scaleway-cli) `scw`. On macOS:
 
   ```sh
@@ -118,7 +118,18 @@ tofu -chdir=infra/bootstrap output -json ci_credentials | jq .
 1. Put each project ID into `project_id` in
    `infra/envs/<env>/platform/terraform.tfvars`, and commit.
 2. Keep the CI credentials for steps 7 and 8.
-3. Move the bootstrap state into the production bucket.
+3. Subscribe each project to Transactional Email's free `essential`
+   offer (300 e-mails a month included). The provider has no resource for
+   this, and without it creating the TEM domain fails with "No active
+   offer subscription for the project":
+
+   ```sh
+   for id in $(tofu -chdir=infra/bootstrap output -json project_ids | jq -r '.[]'); do
+     scw tem offer-subscriptions update name=essential project-id=$id region=fr-par
+   done
+   ```
+
+4. Move the bootstrap state into the production bucket.
 
    Object Storage looks buckets up in the **preferred project of the API
    key**. Your organisation key's preferred project is the default
@@ -201,20 +212,33 @@ values.
 ## 8. Credentials for the environment
 
 From here on everything runs with the environment's CI key, not your
-organisation key. The other runbooks start from this block too:
+organisation key. The other runbooks start from this block too. Set `env`
+to the environment you work on, and fill in that environment's values:
 
 ```sh
+env=production   # or staging; used as $env below (the shell expands it, no export needed)
+project_id=$(sed -n 's/^project_id *= *"\(.*\)"/\1/p' infra/envs/$env/platform/terraform.tfvars)
+
 export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"   # see step 3
-unset SCW_DEFAULT_ORGANIZATION_ID
-export SCW_ACCESS_KEY='<production CI access key>' SCW_SECRET_KEY='<…secret key>'
+export SCW_DEFAULT_ORGANIZATION_ID=...                 # as in step 3; scw needs it
+export SCW_ACCESS_KEY='<CI access key of $env>' SCW_SECRET_KEY='<CI secret key of $env>'
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
-export TF_VAR_state_passphrase='<production passphrase>'
+export TF_VAR_state_passphrase='<state passphrase of $env>'
 export TF_VAR_llm_api_key='<LLM key>'
-env=production   # used as $env in the commands below; the shell expands it, no export needed
 ```
 
-**Check**: `scw account project get project-id=<production project ID>`
-answers with `potj-production`.
+The `scw` CLI refuses most commands without an organisation ID, even
+when they name a project. OpenTofu doesn't use it: the provider blocks
+set no organisation, so it is not a second source.
+
+**Check**: the key can read the environment's project, where bootstrap
+put three secrets:
+
+```sh
+scw secret secret list region=nl-ams project-id=$project_id -o json | jq -r '.[].name'
+```
+
+lists `eso-credentials`, `registry-pull` and `smtp-credentials`.
 
 ## 9. Platform
 
@@ -251,7 +275,7 @@ PostgreSQL items from
 throw-away pod. The secrets come from Secret Manager:
 
 ```sh
-secret() { scw secret version access-by-path secret-name="$1" secret-path=/potj revision=latest_enabled raw=true region=nl-ams -o json | jq -r .data | base64 -d; }
+secret() { scw secret version access-by-path secret-name="$1" secret-path=/potj revision=latest_enabled region=nl-ams project-id="$project_id" -o json | jq -r .data | base64 -d; }
 admin=$(secret potj-db-admin)
 host=$(tofu -chdir=infra/envs/$env/platform output -json postgres | jq -r .host)
 
@@ -268,10 +292,9 @@ kubectl run psql-check --rm -it --restart=Never --image=docker.io/library/postgr
     DROP SCHEMA spike_check;'
 ```
 
-If the `scw secret` command differs in your CLI version, read the secrets
-in the console instead.
-
-**Check**: every statement succeeds except possibly `GRANT CONNECT`.
+**Check**: every statement succeeds. `GRANT CONNECT` only warns "no
+privileges were granted" (staging, 2026-12-04): CONNECT already comes
+from the privileges OpenTofu sets.
 **Stop** if another one fails: the chart's `db-init` Job needs a change
 first (plan §5.3).
 
@@ -308,8 +331,8 @@ which copy the released server, assets and gomcp images from ghcr.io
 `infra/envs/$env/apps/terraform.tfvars` to `$kikos_image_tag` and `$mcp_image_tag`,
 and commit.
 
-**Check**: `docker buildx imagetools inspect` finds all three images in
-the Scaleway registry (upgrade runbook, step 3).
+**Check**: `docker manifest inspect` finds all three images in the
+Scaleway registry (upgrade runbook, step 3).
 
 ## 13. Application settings
 

@@ -14,3 +14,9 @@ results/
 .idea/
 .vscode/
 *.swp
+
+# OpenTofu plans
+*.plan
+
+# Local environment (direnv): API keys and state passphrases
+.envrc

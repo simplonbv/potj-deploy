@@ -99,21 +99,25 @@ registry=$(tofu -chdir=infra/envs/$env/platform output -raw registry_endpoint)
 
 echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
 
-copy() { docker buildx imagetools create --tag "$registry/$2" "ghcr.io/simplonbv/$1"; }
+copy() {
+  docker pull --platform linux/amd64 "ghcr.io/simplonbv/$1"
+  docker tag "ghcr.io/simplonbv/$1" "$registry/$2"
+  docker push "$registry/$2"
+}
 copy "prompts-on-the-job/server:$kikos_image_tag" "prompts-on-the-job-server:$kikos_image_tag"
 copy "prompts-on-the-job/assets:$kikos_image_tag" "prompts-on-the-job-assets:$kikos_image_tag"
-copy "potj-mcp:$mcp_image_tag"              "gomcp:$mcp_image_tag"
+copy "potj-mcp:$mcp_image_tag"                    "gomcp:$mcp_image_tag"
 ```
 
 Skip what is not changing. Tags are never reused: never push a different
 image under a tag that is already in the registry.
 
-**Check**: all three exist, for `linux/amd64`:
+**Check**: all three exist in the registry:
 
 ```sh
-docker buildx imagetools inspect "$registry/prompts-on-the-job-server:$kikos_image_tag"
-docker buildx imagetools inspect "$registry/prompts-on-the-job-assets:$kikos_image_tag"
-docker buildx imagetools inspect "$registry/gomcp:$mcp_image_tag"
+for i in prompts-on-the-job-server:$kikos_image_tag prompts-on-the-job-assets:$kikos_image_tag gomcp:$mcp_image_tag; do
+  docker manifest inspect "$registry/$i" >/dev/null && echo "ok      $i" || echo "MISSING $i"
+done
 ```
 
 For a production upgrade rehearsed in staging, copy to both registries
