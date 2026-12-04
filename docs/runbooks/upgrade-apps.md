@@ -151,16 +151,16 @@ Commit, push and open a pull request. Put in its description the versions
 Staging keeps running, so test the upgrade path from the versions
 production runs now:
 
-1. Copy the current and the new images to the staging registry (step 3
-   with `env=staging`).
-2. If staging runs other versions than production, set the tags
-   production runs now in `infra/envs/staging/apps/terraform.tfvars` and
-   apply `apps`.
-3. Sign in, create a few prompts, and call a tool through MCP, so the
+1. If staging runs other versions than production, set the tags
+   production runs now in `infra/envs/staging/apps/terraform.tfvars` on
+   your branch, open the pull request and add the label
+   `deploy-staging` (infra/README.md "Staging"). The deploy copies the
+   images into the staging registry itself.
+2. Sign in, create a few prompts, and call a tool through MCP, so the
    migrations have data to work on.
-4. Set the new tags and apply `apps` from your branch, watching it as
-   in step 7.
-5. Check as in step 8.
+3. Push the new tags to the pull request: it deploys again. Watch it as
+   in step 7, or in the deploy run linked from the PR.
+4. Check as in step 8.
 
 Commit the staging tags in the same pull request.
 

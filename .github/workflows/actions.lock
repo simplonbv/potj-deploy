@@ -11,6 +11,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'azure/setup-helm@v5.1.0'
         - 'davidanson/markdownlint-cli2-action@v25.1.0'
+    '.github/workflows/staging.yaml':
+        - 'actions/checkout@v7.0.1'
+        - 'azure/setup-helm@v5.1.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'

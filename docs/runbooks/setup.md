@@ -203,9 +203,10 @@ Create two environments in the repository settings, `production` and
 | `STATE_PASSPHRASE` | The environment's passphrase from step 2 |
 | `LLM_API_KEY` | The language model key |
 
-Give `production` required reviewers. The apply workflow that uses these is
-a follow-up; until then, apply from a workstation as below, with the same
-values.
+Give `production` required reviewers. The staging workflow
+(`.github/workflows/staging.yaml`, infra/README.md "Staging") uses the
+`staging` secrets; production is applied from a workstation as below, with
+the same values.
 
 **Check**: both environments list four secrets.
 

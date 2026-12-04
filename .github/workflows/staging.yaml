@@ -1,0 +1,240 @@
+name: Staging
+
+# Deploys to staging (https://www.promptsonthejob.dev, infra/README.md
+# "Staging"):
+#
+# - a PR with the label `deploy-staging`, and again on each push to it.
+#   One open PR holds staging: labelling a second PR takes staging over and
+#   removes the label from the first, with a comment;
+# - `main` on each push to it (a merged PR), on a manual run, and when the
+#   PR holding staging gives it up (label removed, or closed unmerged),
+#   unless another open PR holds staging.
+#
+# Secrets come from the GitHub environment `staging`: SCW_ACCESS_KEY,
+# SCW_SECRET_KEY (the staging CI key), STATE_PASSPHRASE, LLM_API_KEY.
+# Pull requests from forks get no secrets and are refused.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled, unlabeled, synchronize, reopened, closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LABEL: deploy-staging
+
+jobs:
+  decide:
+    name: Decide
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    # Label changes one at a time, so a take-over sees the current holders.
+    concurrency:
+      group: staging-decide
+      cancel-in-progress: false
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      ref: ${{ steps.decide.outputs.ref }}
+      pr: ${{ steps.decide.outputs.pr }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-staging') }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          skip() { echo "$1"; out deploy false; }
+
+          # Open PRs other than this one that hold staging.
+          holders() {
+            gh pr list -R "$REPO" --state open --label "$LABEL" --json number -q '.[].number' \
+              | grep -vx "${PR:-0}" || true
+          }
+
+          deploy_main() {
+            local held
+            held="$(holders | tr '\n' ' ')"
+            if [ -n "${held// /}" ]; then
+              skip "Staging is held by PR ${held}; not deploying main."
+              return
+            fi
+            local sha="$1"
+            [ -n "$sha" ] || sha="$(gh api "repos/$REPO/commits/main" -q .sha)"
+            echo "Deploying main @ ${sha}"
+            out deploy true; out ref "$sha"; out pr ""
+          }
+
+          deploy_pr() {
+            if [ "$HEAD_REPO" != "$REPO" ]; then
+              gh pr edit "$PR" -R "$REPO" --remove-label "$LABEL"
+              gh pr comment "$PR" -R "$REPO" --body "Pull requests from forks can't be deployed to staging: they get no credentials. Push the branch to ${REPO} instead."
+              skip "PR #${PR} comes from a fork (${HEAD_REPO})."
+              return
+            fi
+            echo "Deploying PR #${PR} @ ${HEAD_SHA}"
+            out deploy true; out ref "$HEAD_SHA"; out pr "$PR"
+          }
+
+          case "${EVENT}/${ACTION}" in
+            pull_request/labeled)
+              [ "$EVENT_LABEL" = "$LABEL" ] || { skip "Label ${EVENT_LABEL}: nothing to do."; exit 0; }
+              if [ "$HEAD_REPO" = "$REPO" ]; then
+                # Take over. Label changes made with GITHUB_TOKEN start no
+                # workflow runs, so this triggers no deploy of main.
+                for other in $(holders); do
+                  gh pr edit "$other" -R "$REPO" --remove-label "$LABEL"
+                  gh pr comment "$other" -R "$REPO" --body "Staging was taken over by #${PR}. Add the \`${LABEL}\` label again to deploy this pull request."
+                  echo "Took staging over from PR #${other}."
+                done
+              fi
+              deploy_pr
+              ;;
+            pull_request/synchronize | pull_request/reopened)
+              if [ "$HAS_LABEL" = true ]; then deploy_pr; else skip "PR #${PR} doesn't hold staging."; fi
+              ;;
+            pull_request/unlabeled)
+              if [ "$EVENT_LABEL" = "$LABEL" ]; then deploy_main ""; else skip "Label ${EVENT_LABEL}: nothing to do."; fi
+              ;;
+            pull_request/closed)
+              if [ "$HAS_LABEL" != true ]; then skip "PR #${PR} didn't hold staging."
+              elif [ "$MERGED" = true ]; then skip "Merged: the push to main deploys main."
+              else deploy_main ""; fi
+              ;;
+            push/* | workflow_dispatch/*)
+              if [ "$REF_NAME" = main ]; then deploy_main "$SHA"; else skip "Only main is deployed from ${EVENT}."; fi
+              ;;
+            *)
+              skip "${EVENT}/${ACTION}: nothing to do."
+              ;;
+          esac
+
+  deploy:
+    name: Deploy to staging
+    needs: decide
+    if: needs.decide.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://www.promptsonthejob.dev
+    permissions:
+      contents: read
+      pull-requests: write
+    # One deploy at a time; a newer pending run replaces an older pending one.
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+    env:
+      TOFU_VERSION: 1.13.11
+      KUBECTL_VERSION: v1.37.2
+      KUBECTL_SHA256: c04487523e7aa7d1493f7808174c899db93d7a9cf57531420cd76b9bd415f8f4
+      REF: ${{ needs.decide.outputs.ref }}
+      PR: ${{ needs.decide.outputs.pr }}
+      # No scw CLI profile: credentials, region and zone come from here and
+      # the provider blocks only (docs/runbooks/setup.md step 3).
+      SCW_CONFIG_PATH: /nonexistent/scw.yaml
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+      TF_VAR_llm_api_key: ${{ secrets.LLM_API_KEY }}
+      TF_IN_AUTOMATION: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.decide.outputs.ref }}
+          persist-credentials: false
+
+      - name: Install OpenTofu and kubectl
+        run: |
+          base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
+          grep " tofu_${TOFU_VERSION}_linux_amd64.tar.gz$" "tofu_${TOFU_VERSION}_SHA256SUMS" | sha256sum -c -
+          tar xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
+          curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  kubectl" | sha256sum -c -
+          chmod +x kubectl
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - uses: azure/setup-helm@v5.1.0
+
+      - name: Check the credentials
+        run: |
+          missing=""
+          for v in SCW_ACCESS_KEY SCW_SECRET_KEY TF_VAR_state_passphrase TF_VAR_llm_api_key; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing in the GitHub environment staging:$missing (secrets SCW_ACCESS_KEY, SCW_SECRET_KEY, STATE_PASSPHRASE, LLM_API_KEY)"
+            exit 1
+          fi
+
+      - name: Apply platform
+        run: scripts/staging-apply.sh platform
+
+      - name: Copy the images into the staging registry
+        run: |
+          set -euo pipefail
+          registry="$(tofu -chdir=infra/envs/staging/platform output -raw registry_endpoint)"
+          tfvars=infra/envs/staging/apps/terraform.tfvars
+          kikos="$(sed -n 's/^kikos_image_tag *= *"\(.*\)"/\1/p' "$tfvars")"
+          mcp="$(sed -n 's/^mcp_image_tag *= *"\(.*\)"/\1/p' "$tfvars")"
+          echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
+          trap 'docker logout "${registry%%/*}" >/dev/null' EXIT
+          copy() {
+            if docker manifest inspect "$registry/$2" >/dev/null 2>&1; then
+              echo "present  $2"
+              return
+            fi
+            docker pull -q --platform linux/amd64 "ghcr.io/simplonbv/$1"
+            docker tag "ghcr.io/simplonbv/$1" "$registry/$2"
+            docker push -q "$registry/$2"
+            echo "copied   $2"
+          }
+          copy "prompts-on-the-job/server:$kikos" "prompts-on-the-job-server:$kikos"
+          copy "prompts-on-the-job/assets:$kikos" "prompts-on-the-job-assets:$kikos"
+          copy "potj-mcp:$mcp" "gomcp:$mcp"
+
+      - name: Apply addons
+        run: scripts/staging-apply.sh addons
+
+      - name: Apply apps
+        run: scripts/staging-apply.sh apps
+
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          what="main"
+          [ -z "$PR" ] || what="#${PR}"
+          if [ "$STATUS" = success ]; then
+            msg="Staging (https://www.promptsonthejob.dev) now runs ${what} @ \`${REF:0:12}\`. [Deploy run](${RUN_URL})"
+          else
+            msg="Deploying ${what} @ \`${REF:0:12}\` to staging **failed**; staging may be partly updated. [Deploy run](${RUN_URL})"
+          fi
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$PR" ] || gh pr comment "$PR" -R "$REPO" --body "$msg"

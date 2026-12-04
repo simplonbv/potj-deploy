@@ -59,10 +59,33 @@ with the tags in `envs/<env>/apps/terraform.tfvars`.
 
 Staging stays running on a single node (`zones = ["nl-ams-1"]` in
 `envs/staging/platform/terraform.tfvars`; costs and alternatives in
-docs/scaleway.md §13.2). To test a change, apply the stages it touches:
+docs/scaleway.md §13.2). The workflow `.github/workflows/staging.yaml`
+deploys to it:
+
+- **A pull request:** add the label `deploy-staging`. Every push to the
+  PR deploys it again, and the PR gets a comment with the result and the
+  commit staging runs.
+- **One PR at a time:** labelling a second PR takes staging over; the
+  first PR loses the label and gets a comment saying so.
+- **`main` otherwise:** a push to `main` (a merged PR) deploys `main`,
+  unless an open PR holds staging. Removing the label, or closing the PR
+  unmerged, gives staging back to `main`. To deploy `main` by hand: Actions
+  → Staging → Run workflow.
+- **Forks:** PRs from forks are refused: they get no credentials.
+
+Each deploy applies `platform`, copies the images named in
+`envs/staging/apps/terraform.tfvars` into the staging registry when they
+aren't there, then applies `addons` and `apps`
+(`scripts/staging-apply.sh`). The deploy logs are public, like the
+repository; OpenTofu hides sensitive values. Secrets come from the GitHub
+environment `staging`: `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`,
+`STATE_PASSPHRASE` and `LLM_API_KEY`.
+
+From a workstation, with the credentials of
+[setup step 8](../docs/runbooks/setup.md#8-credentials-for-the-environment):
 
 ```sh
-for stage in platform addons apps; do tofu -chdir=infra/envs/staging/$stage apply; done
+for stage in platform addons apps; do scripts/staging-apply.sh $stage; done
 scripts/e2e.sh   # against promptsonthejob.dev
 ```
 
