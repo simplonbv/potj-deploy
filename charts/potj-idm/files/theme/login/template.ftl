@@ -25,6 +25,9 @@
     <link id="kik-theme" rel="stylesheet" href="${assets}/theme/style/all.css">
     <link rel="stylesheet" href="${assets}/kik-os/kik-os-components.built.css">
     <link rel="stylesheet" href="${assets}/libraries/kik-os/components/sign-in/sign-in.css">
+    <#-- The theme's page colour (VNG light grey) behind the white card;
+         nothing in kik-os applies --body-bg to the page itself. -->
+    <style>html { background-color: var(--body-bg, #f8f9fa); }</style>
     <script type="importmap">
         {
             "imports": {
