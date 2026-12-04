@@ -9,6 +9,11 @@
 # namespace of its own, through a second, static PersistentVolume for the
 # same file system (reclaim policy Retain: deleting it leaves the data).
 #
+# It runs before the app release (infra/stacks/apps), so the web pods find
+# the volume writable from their first start. The storage class binds only
+# when a pod uses the claim (WaitForFirstConsumer), so a short-lived pod in
+# the namespace, compliant with the restricted standard, does that first.
+#
 # Usage: media-permissions.sh <namespace> <pvc> <uid>   (KUBECONFIG set)
 set -euo pipefail
 
@@ -16,11 +21,42 @@ ns="$1" pvc="$2" uid="$3"
 init_ns="${ns}-storage-init"
 pv_name="${ns}-${pvc}-init"
 
-# The claim binds when the first web pod is scheduled (WaitForFirstConsumer).
+bind_pod="${pvc}-bind"
+phase() { kubectl -n "${ns}" get pvc "${pvc}" -o jsonpath='{.status.phase}'; }
+
+if [ "$(phase)" != Bound ]; then
+  kubectl -n "${ns}" delete pod "${bind_pod}" --ignore-not-found --wait=true >/dev/null
+  kubectl -n "${ns}" apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Pod
+metadata: {name: ${bind_pod}}
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: ${uid}
+    runAsGroup: ${uid}
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: bind
+      image: docker.io/library/busybox:1.37
+      command: ["true"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 16Mi}
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes: [{name: data, persistentVolumeClaim: {claimName: ${pvc}}}]
+YAML
+fi
 for _ in $(seq 1 60); do
-  [ "$(kubectl -n "${ns}" get pvc "${pvc}" -o jsonpath='{.status.phase}')" = Bound ] && break
+  [ "$(phase)" = Bound ] && break
   sleep 10
 done
+kubectl -n "${ns}" delete pod "${bind_pod}" --ignore-not-found --wait=false >/dev/null
 pv="$(kubectl -n "${ns}" get pvc "${pvc}" -o jsonpath='{.spec.volumeName}')"
 [ -n "${pv}" ] || { echo "PVC ${ns}/${pvc} is not bound" >&2; exit 1; }
 handle="$(kubectl get pv "${pv}" -o jsonpath='{.spec.csi.volumeHandle}')"

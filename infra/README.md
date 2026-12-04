@@ -67,11 +67,14 @@ steps:
 
 ```sh
 export KUBECONFIG=~/.kube/potj-staging
+# The uploads claim is protected against destroy (prevent_destroy): take
+# it out of the state, destroy the stage, then delete the claim, which
+# deletes the File Storage behind it.
+tofu -chdir=infra/envs/staging/apps state rm module.apps.kubectl_manifest.media
 tofu -chdir=infra/envs/staging/apps destroy
-# The uploads claim is kept on uninstall (helm.sh/resource-policy: keep)
-# and Loki's StatefulSet claim outlives its release; Kapsule does not
-# delete volumes with the cluster. Deleting the claims deletes them.
 kubectl -n potj delete pvc potj-media
+# Loki's StatefulSet claim outlives its release, and Kapsule does not
+# delete volumes with the cluster.
 tofu -chdir=infra/envs/staging/addons destroy
 kubectl delete pvc --all -A
 tofu -chdir=infra/envs/staging/platform destroy

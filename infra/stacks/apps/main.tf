@@ -27,6 +27,7 @@ locals {
     c => sha1(join("", [for f in sort(fileset(dir, "**")) : filesha1("${dir}/${f}")]))
   }
 
+  media_claim         = "potj-media"
   municipalities_file = "${local.env_dir}/municipalities.yaml"
   municipalities      = try(yamldecode(file(local.municipalities_file)).municipalities, [])
   idp_secrets = {
@@ -167,6 +168,46 @@ resource "helm_release" "idm" {
   depends_on = [helm_release.gateway, kubectl_manifest.external_secret]
 }
 
+# --- Uploads volume -------------------------------------------------------------
+# Created here, not by the chart (persistence.existingClaim), so it can be
+# bound and given to the web pods' UID before the release starts any pod:
+# File Storage ignores fsGroup on ReadWriteMany volumes, and a web pod on a
+# root-owned volume crash-loops until the ownership is fixed.
+
+resource "kubectl_manifest" "media" {
+  yaml_body = yamlencode({
+    apiVersion = "v1"
+    kind       = "PersistentVolumeClaim"
+    metadata = {
+      name      = local.media_claim
+      namespace = local.namespace
+      labels    = { "app.kubernetes.io/name" = "prompts-on-the-job", "app.kubernetes.io/component" = "web" }
+    }
+    spec = {
+      accessModes      = ["ReadWriteMany"]
+      storageClassName = "sfs-standard"
+      # File Storage sizes are whole gigabytes (10^9 bytes): "25G", not "25Gi".
+      resources = { requests = { storage = "25G" } }
+    }
+  })
+  wait_for_rollout = false
+
+  # Deleting the claim deletes the uploads (reclaim policy Delete). A
+  # destroy of this stage must not do that by accident; staging's teardown
+  # removes the claim from the state first (infra/README.md).
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "terraform_data" "media_permissions" {
+  triggers_replace = [kubectl_manifest.media.uid]
+  provisioner "local-exec" {
+    environment = { KUBECONFIG = local_sensitive_file.kubeconfig.filename }
+    command     = "${path.module}/media-permissions.sh ${local.namespace} ${local.media_claim} 999"
+  }
+}
+
 resource "helm_release" "app" {
   name      = "potj"
   namespace = local.namespace
@@ -197,8 +238,7 @@ resource "helm_release" "app" {
           KIK_EMAIL_USE_TLS = "1"
         }
       }
-      # File Storage sizes are whole gigabytes (10^9 bytes): "25G", not "25Gi".
-      persistence = { storageClass = "sfs-standard", size = "25G" }
+      persistence = { existingClaim = local.media_claim }
       postgresql = {
         mode = "external"
         external = merge(
@@ -239,7 +279,7 @@ resource "helm_release" "app" {
   wait            = false
   timeout         = 1800
   cleanup_on_fail = false
-  depends_on      = [helm_release.idm]
+  depends_on      = [helm_release.idm, terraform_data.media_permissions]
 }
 
 # --- Post-apply check: rollouts and helm test -----------------------------------
@@ -250,18 +290,7 @@ resource "local_sensitive_file" "kubeconfig" {
   file_permission = "0600"
 }
 
-# File Storage ignores fsGroup on ReadWriteMany volumes: give the uploads
-# volume to the web pods' UID once it is bound (see the script).
-resource "terraform_data" "media_permissions" {
-  triggers_replace = [helm_release.app.metadata.revision]
-  provisioner "local-exec" {
-    environment = { KUBECONFIG = local_sensitive_file.kubeconfig.filename }
-    command     = "${path.module}/media-permissions.sh ${local.namespace} potj-media 999"
-  }
-}
-
 resource "terraform_data" "verify" {
-  depends_on = [terraform_data.media_permissions]
   triggers_replace = [
     helm_release.app.metadata.revision,
     helm_release.idm.metadata.revision,
