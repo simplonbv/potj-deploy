@@ -55,15 +55,19 @@ done
 (`rg.nl-ams.scw.cloud/potj-<env>/{prompts-on-the-job-server,prompts-on-the-job-assets,gomcp}`)
 with the tags in `envs/<env>/apps/terraform.tfvars`.
 
-### Staging on demand
+### Staging
+
+Staging stays running on a single node (`zones = ["nl-ams-2"]` in
+`envs/staging/platform/terraform.tfvars`; costs and alternatives in
+docs/scaleway.md §13.2). To test a change, apply the stages it touches:
 
 ```sh
 for stage in platform addons apps; do tofu -chdir=infra/envs/staging/$stage apply; done
 scripts/e2e.sh   # against promptsonthejob.dev
 ```
 
-To tear it down, destroy the stages in reverse order, with two extra
-steps:
+A full rebuild is rarely needed. To tear it down, destroy the stages in
+reverse order, with two extra steps:
 
 ```sh
 export KUBECONFIG=~/.kube/potj-staging
@@ -86,7 +90,7 @@ Deleting the cluster removes that pool, so drop it from the state and
 destroy again:
 
 ```sh
-tofu -chdir=infra/envs/staging/platform state rm 'module.platform.module.kapsule.scaleway_k8s_pool.zone["nl-ams-3"]'
+tofu -chdir=infra/envs/staging/platform state rm 'module.platform.module.kapsule.scaleway_k8s_pool.zone["nl-ams-2"]'
 tofu -chdir=infra/envs/staging/platform destroy
 rm ~/.kube/potj-staging
 ```
@@ -119,7 +123,8 @@ Settled on staging (2026-12-04):
   SCHEMA` and `ALTER DEFAULT PRIVILEGES`; the chart's `GRANT CONNECT` only
   warns. `db-init` and the migrations run.
 - `sslmode=verify-full` against the private IP works for the app.
-- File Storage works on `BASIC3-X` nodes with one `POP2` pool. It ignores
+- File Storage works on `BASIC3-X` nodes, also without a `POP2` pool
+  (staging runs on a single BASIC3 node). It ignores
   `fsGroup` on ReadWriteMany volumes; the apps stage hands the uploads
   volume to UID 999 (`stacks/apps/media-permissions.sh`).
 - Gateway API CRDs install without conflicting with Kapsule's Cilium.

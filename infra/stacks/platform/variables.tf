@@ -3,8 +3,15 @@ variable "env" {
 }
 
 variable "zones" {
-  type    = list(string)
-  default = ["nl-ams-1", "nl-ams-2", "nl-ams-3"]
+  description = "Zones with a node pool, one pool each."
+  type        = list(string)
+  default     = ["nl-ams-1", "nl-ams-2", "nl-ams-3"]
+}
+
+variable "lb_zone" {
+  description = "Zone of the load balancer and its reserved IPs; independent of the node zones, so changing those keeps the IPs."
+  type        = string
+  default     = "nl-ams-1"
 }
 
 variable "private_network_cidr" {

@@ -148,19 +148,19 @@ Commit, push and open a pull request. Put in its description the versions
 
 ## 5. Rehearse in staging (when step 2 asks for it)
 
-Staging is created on demand and starts empty, so to test the upgrade
-path install the **current** production versions first, then upgrade:
+Staging keeps running, so test the upgrade path from the versions
+production runs now:
 
 1. Copy the current and the new images to the staging registry (step 3
    with `env=staging`).
-2. In `infra/envs/staging/apps/terraform.tfvars`, set the tags production
-   runs now, and create staging (infra/README.md "Staging on demand",
-   `platform`, `addons`, `apps`).
+2. If staging runs other versions than production, set the tags
+   production runs now in `infra/envs/staging/apps/terraform.tfvars` and
+   apply `apps`.
 3. Sign in, create a few prompts, and call a tool through MCP, so the
    migrations have data to work on.
 4. Set the new tags and apply `apps` from your branch, watching it as
    in step 7.
-5. Check as in step 8, then destroy staging.
+5. Check as in step 8.
 
 Commit the staging tags in the same pull request.
 

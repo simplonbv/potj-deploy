@@ -44,7 +44,7 @@ module "postgres" {
 module "edge" {
   source     = "../../modules/edge"
   dns_zone   = var.dns_zone
-  lb_zone    = var.zones[0]
+  lb_zone    = var.lb_zone
   tem_domain = var.tem_domain
 }
 

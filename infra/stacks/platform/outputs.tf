@@ -17,7 +17,7 @@ output "lb_ip_ids" {
 }
 
 output "lb_zone" {
-  value = var.zones[0]
+  value = var.lb_zone
 }
 
 output "smtp_host" {

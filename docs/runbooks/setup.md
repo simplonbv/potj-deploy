@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **When** | Once, for an empty Scaleway organisation. Staging is set up again on demand with steps 8–14. |
+| **When** | Once, for an empty Scaleway organisation. Steps 8–14 set up each environment, staging included. |
 | **Who** | Someone who owns the Scaleway organisation and has admin rights on `simplonbv/potj-deploy` |
 | **Duration** | About half a day. Most of it is waiting for DNS, the cluster and the first certificates. |
 | **Impact** | None: nothing runs yet. Step 6 changes the name servers of both domains, which affects anything else they serve today. |
@@ -396,10 +396,9 @@ municipality is listed, nobody can sign in through OIDC: that is expected.
 - Store the kubeconfig only where it is needed; it is in the platform
   state as well.
 
-Staging is not set up permanently: when you need it, repeat steps 8–14
-with `env=staging` and the staging credentials, and destroy it afterwards
-([infra/README.md](../../infra/README.md#staging-on-demand)). Its DNS zone
-from step 6 stays.
+Set up staging with steps 8–14 too, with `env=staging` and the staging
+credentials. It stays running on a single node
+([infra/README.md](../../infra/README.md#staging)).
 
 ## Completion checklist
 

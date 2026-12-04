@@ -43,6 +43,8 @@ module "platform" {
   # BASIC3 is not offered in nl-ams-3 (checked 2026-12-04:
   # scw instance server-type list zone=nl-ams-3).
   node_type_overrides        = try(var.settings.node_type_overrides, { "nl-ams-3" = "POP2-2C-8G" })
+  zones                      = try(var.settings.zones, ["nl-ams-1", "nl-ams-2", "nl-ams-3"])
+  lb_zone                    = try(var.settings.lb_zone, "nl-ams-1")
   pool_min_size              = try(var.settings.pool_min_size, 1)
   pool_max_size              = try(var.settings.pool_max_size, 2)
   postgres_node_type         = try(var.settings.postgres_node_type, "DB-PLAY2-NANO")
