@@ -57,7 +57,7 @@ with the tags in `envs/<env>/apps/terraform.tfvars`.
 
 ### Staging
 
-Staging stays running on a single node (`zones = ["nl-ams-2"]` in
+Staging stays running on a single node (`zones = ["nl-ams-1"]` in
 `envs/staging/platform/terraform.tfvars`; costs and alternatives in
 docs/scaleway.md §13.2). To test a change, apply the stages it touches:
 
@@ -90,7 +90,7 @@ Deleting the cluster removes that pool, so drop it from the state and
 destroy again:
 
 ```sh
-tofu -chdir=infra/envs/staging/platform state rm 'module.platform.module.kapsule.scaleway_k8s_pool.zone["nl-ams-2"]'
+tofu -chdir=infra/envs/staging/platform state rm 'module.platform.module.kapsule.scaleway_k8s_pool.zone["nl-ams-1"]'
 tofu -chdir=infra/envs/staging/platform destroy
 rm ~/.kube/potj-staging
 ```

@@ -7,9 +7,10 @@ settings = {
   dns_zone           = "promptsonthejob.dev"
   tem_domain         = true
   # One node carries all of staging (about 1 vCPU and 2.3 GiB requested).
-  # nl-ams-2: BASIC3 is out of stock in nl-ams-1 and absent in nl-ams-3.
-  # The load balancer stays in nl-ams-1 (lb_zone default).
-  zones         = ["nl-ams-2"]
+  # nl-ams-1, the zone of the load balancer (lb_zone default) and of the
+  # database, so all of staging is in one zone. BASIC3 is in low stock
+  # there; if a node can't be had, use node_type_overrides with POP2-2C-8G.
+  zones         = ["nl-ams-1"]
   pool_min_size = 1
   pool_max_size = 2
   # Test data only: nothing to protect.

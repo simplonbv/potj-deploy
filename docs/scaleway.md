@@ -557,12 +557,14 @@ Further optional cuts if needed:
 
 ### 13.2 Staging on one node
 
-Staging runs all the time, on a single `BASIC3-X2C-8G` node in `nl-ams-2`
-(`zones = ["nl-ams-2"]`), so a test needs no create. All of staging
+Staging runs all the time, on a single `BASIC3-X2C-8G` node in `nl-ams-1`
+(`zones = ["nl-ams-1"]`), so a test needs no create. All of staging
 requests about 1 vCPU and 2.3 GiB, which one node (1.8 vCPU, 6.2 GiB
-allocatable) carries. File Storage works on it without a POP2 pool. The
-load balancer and its IPs stay in `nl-ams-1` (`lb_zone`), whatever the
-node zones.
+allocatable) carries. File Storage works on it without a POP2 pool.
+`nl-ams-1` is also the zone of the load balancer (`lb_zone`) and of the
+database (Scaleway places it; the provider has no zone setting), so all of
+staging is in one zone. BASIC3 is in low stock there; if a node can't be
+had, use a `POP2-2C-8G` (`node_type_overrides`, ≈ €10 a month more).
 
 | Item | €/month |
 | --- | ---: |
