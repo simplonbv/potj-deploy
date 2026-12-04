@@ -61,3 +61,17 @@ secrets stable across upgrades. Args: ctx, name, key, length.
 {{- define "potj-idm.idpSecretEnv" -}}
 {{- printf "IDP_SECRET_%s" (. | upper | replace "-" "_") }}
 {{- end }}
+
+{{/* Base URL of the Django app's static files, used by the login theme. */}}
+{{- define "potj-idm.loginThemeAssetsUrl" -}}
+{{- .Values.keycloak.loginTheme.assetsUrl | default (printf "%s/assets" (include "potj-idm.wwwUrl" .)) | trimSuffix "/" }}
+{{- end }}
+
+{{/*
+Login theme files as ConfigMap keys: files/theme/login/template.ftl becomes
+key "login__template.ftl" (keys cannot contain "/"); the Keycloak pod mounts
+each key back at its path.
+*/}}
+{{- define "potj-idm.loginThemeKey" -}}
+{{- trimPrefix "files/theme/" . | replace "/" "__" }}
+{{- end }}

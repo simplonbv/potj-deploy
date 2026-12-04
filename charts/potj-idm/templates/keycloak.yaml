@@ -83,19 +83,47 @@ spec:
   {{- end }}
   resources:
     {{- toYaml $kc.resources | nindent 4 }}
-  {{- if $kc.restrictedPodSecurity }}
+  {{- $theme := $kc.loginTheme }}
+  {{- if or $kc.restrictedPodSecurity $theme.enabled }}
   unsupported:
     podTemplate:
+      {{- if $theme.enabled }}
+      metadata:
+        annotations:
+          # Keycloak caches themes: roll the pods when the theme changes.
+          checksum/login-theme: {{ include (print $.Template.BasePath "/login-theme.yaml") . | sha256sum }}
+      {{- end }}
       spec:
+        {{- if $kc.restrictedPodSecurity }}
         securityContext:
           runAsNonRoot: true
           seccompProfile:
             type: RuntimeDefault
+        {{- end }}
         containers:
-          - securityContext:
+          - {{- if $kc.restrictedPodSecurity }}
+            securityContext:
               allowPrivilegeEscalation: false
               capabilities:
                 drop: [ALL]
+            {{- end }}
+            {{- if $theme.enabled }}
+            volumeMounts:
+              - name: login-theme
+                mountPath: /opt/keycloak/themes/{{ $theme.name }}
+                readOnly: true
+            {{- end }}
+        {{- if $theme.enabled }}
+        volumes:
+          - name: login-theme
+            configMap:
+              name: {{ $fullname }}-login-theme
+              items:
+                {{- range $path, $_ := .Files.Glob "files/theme/**" }}
+                - key: {{ include "potj-idm.loginThemeKey" $path }}
+                  path: {{ trimPrefix "files/theme/" $path }}
+                {{- end }}
+        {{- end }}
   {{- end }}
   {{- with $kc.extraSpec }}
   {{- toYaml . | nindent 2 }}

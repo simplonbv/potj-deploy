@@ -466,8 +466,12 @@ municipality list (§6.4) and applied by the same Job.
 - Database per §5.3. Bootstrap admin credentials from a Secret; replaced by
   a real admin account in the master realm after first start.
 - Optimized image: a custom Keycloak image (built in this repo's CI) with
-  `kc.sh build` run ahead of time for faster starts, plus any themes for the
-  login pages. Start with the stock image; optimize when start time matters.
+  `kc.sh build` run ahead of time for faster starts. Start with the stock
+  image; optimize when start time matters.
+- Login pages: the `potj` login theme (`charts/potj-idm/files/theme`) is
+  mounted from a ConfigMap, so it needs no custom image. It holds only
+  kik-os sign-in markup and links the Django app's own CSS from
+  `https://www.<domain>/assets/`, so the pages follow the app's design.
 - Install order: `potj-idm` must be ready before the app release, because
   gomcp fails at start when it cannot fetch JWKS and kik-oidc fetches
   discovery on first login.

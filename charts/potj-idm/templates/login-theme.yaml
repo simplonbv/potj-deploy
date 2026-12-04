@@ -1,0 +1,24 @@
+{{- /*
+The login theme (files/theme): kik-os sign-in markup that loads the Django
+app's own CSS from its /assets/. Mounted into the Keycloak pods at
+/opt/keycloak/themes/<keycloak.loginTheme.name> (keycloak.yaml).
+*/ -}}
+{{- if .Values.keycloak.loginTheme.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "potj-idm.fullname" . }}-login-theme
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "potj-idm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: keycloak
+data:
+  {{- range $path, $_ := .Files.Glob "files/theme/**" }}
+  {{- $content := $.Files.Get $path }}
+  {{- if hasSuffix ".properties" $path }}
+  {{- $content = tpl $content $ }}
+  {{- end }}
+  {{ include "potj-idm.loginThemeKey" $path }}: |-
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}

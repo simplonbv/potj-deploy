@@ -63,6 +63,16 @@ keycloak:
     enabled: true
   # -- Merged into the Keycloak CR spec as-is.
   extraSpec: {}
+  # -- Login pages in the Django app's design (files/theme): kik-os sign-in
+  # markup with the app's own CSS. Mounted from a ConfigMap and set as the
+  # potj realm's loginTheme.
+  loginTheme:
+    enabled: true
+    # -- Theme name (directory under /opt/keycloak/themes).
+    name: potj
+    # -- Where the Django app serves its static files; empty uses
+    # https://www.<domain>[:port]/assets.
+    assetsUrl: ""
   bootstrapAdmin:
     # -- Secret with keys username/password for the bootstrap admin user.
     # Empty: generated (<fullname>-bootstrap-admin) and kept across upgrades.

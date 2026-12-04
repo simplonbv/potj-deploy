@@ -226,6 +226,9 @@ logoutUrl) or SAML settings go in idp.config. */}}
 {{- end }}
 {{- $_ := set $realm "users" $users }}
 {{- end }}
+{{- if .Values.keycloak.loginTheme.enabled }}
+{{- $_ := set $realm "loginTheme" .Values.keycloak.loginTheme.name }}
+{{- end }}
 {{- $realm = mustMergeOverwrite $realm (deepCopy .Values.realm.extra) }}
 apiVersion: v1
 kind: ConfigMap
