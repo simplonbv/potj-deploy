@@ -54,7 +54,11 @@ registration*, platform *Web*) with:
 
 Ask back:
 
-- the e-mail domains its users sign in with, for example `denhaag.nl`;
+- **all** e-mail domains its users have, for example `denhaag.nl`. A user
+  becomes a member of the municipality only when the address its IdP
+  sends is in one of these domains; with any other address the account is
+  created without membership and the app refuses the sign-in. Ask whether
+  every account in its IdP has such an address;
 - the **issuer** URL (in Entra ID:
   `https://login.microsoftonline.com/<tenant ID>/v2.0`);
 - the **client ID**;
@@ -67,7 +71,7 @@ Ask back:
   ```sh
   issuer=https://login.microsoftonline.com/<tenant ID>/v2.0
   curl -s "$issuer/.well-known/openid-configuration" \
-    | jq '{authorization_endpoint, token_endpoint, jwks_uri, end_session_endpoint}'
+    | jq '{authorization_endpoint, token_endpoint, jwks_uri, userinfo_endpoint, end_session_endpoint}'
   ```
 
 **Check**: you have the domains, issuer, client ID, endpoints and the
@@ -113,6 +117,7 @@ git switch -c municipality-$slug
            authorizationUrl: <authorization_endpoint>
            tokenUrl: <token_endpoint>
            jwksUrl: <jwks_uri>
+           userInfoUrl: <userinfo_endpoint>
            logoutUrl: <end_session_endpoint>
    ```
 
@@ -121,7 +126,10 @@ git switch -c municipality-$slug
    IdP's tokens, and `logoutUrl` is the `end_session_endpoint`, not the
    token revocation endpoint. Quote `clientId`: some IdPs (Zitadel, for
    one) use long numeric IDs, which YAML would read as a number and round.
-   The chart refuses an unquoted one.
+   The chart refuses an unquoted one. Give `userInfoUrl` too: some IdPs
+   (Zitadel, for one) put e-mail and names only in the userinfo response,
+   and without them the account has no e-mail address, so it is not added
+   to the municipality's organization and the app refuses the sign-in.
 
 2. Add the secret's name to `idp_secret_names` in the `settings` block of
    `infra/envs/$env/platform/terraform.tfvars`:
@@ -245,6 +253,21 @@ apply `apps` again.
 municipality's side first: the redirect URI must match exactly, and the
 ID token must carry `email`. **Events → User events** in the Keycloak
 admin console show the broker error.
+
+**The IdP sign-in works, but the app answers "Authentication failed"**
+(`403` on `/oidc/callback` in the `potj-web` log): the token has no
+`organization` claim, because the account is not a member of the
+municipality's organization. In Keycloak, **Users** → the account: check
+its e-mail address. Membership comes from the e-mail domain, and is added
+only on the account's first sign-in:
+
+- no e-mail address: the IdP sends it only through userinfo; add
+  `userInfoUrl` to the entry;
+- an address outside `emailDomains`: add the domain to the entry, or have
+  the municipality give the user an address in its own domain.
+
+After the fix, delete the account in Keycloak so the next sign-in creates
+it again, this time as a member.
 
 **Sign-in works but the app says the organisation is not available**: the
 hub is missing or inactive. Check the `potj-setup` log and that the

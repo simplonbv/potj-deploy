@@ -92,7 +92,10 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
   sign-in (sync mode FORCE) and are never asked for: no profile review on
   the first sign-in, first and last name optional, and an e-mail address
   that already belongs to another account is an error, not a link by
-  password. The IdP must send `email`.
+  password. The IdP must send `email`, in one of the municipality's
+  `emailDomains`: Keycloak makes a user a member of the organization by
+  e-mail domain on the first sign-in, and without membership there is no
+  `organization` claim.
 - The `organization` claim is a plain string holding the slug (the
   organization mapper is single valued, without attributes or ids).
   Consumers refuse any other shape.

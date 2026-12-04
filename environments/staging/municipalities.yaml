@@ -25,4 +25,5 @@ municipalities:
         authorizationUrl: https://login.simplon.biz/oauth/v2/authorize
         tokenUrl: https://login.simplon.biz/oauth/v2/token
         jwksUrl: https://login.simplon.biz/oauth/v2/keys
+        userInfoUrl: https://login.simplon.biz/oidc/v1/userinfo
         logoutUrl: https://login.simplon.biz/oidc/v1/end_session
