@@ -24,6 +24,10 @@ database:
       limits:
         memory: 384Mi
 
+# The test users sign in with a password (no municipality IdPs locally).
+realm:
+  idpOnly: false
+
 # Test client potj-mcp-test and users alice@leiden.test / bob@utrecht.test.
 local:
   enabled: true

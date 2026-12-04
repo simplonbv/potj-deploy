@@ -155,6 +155,8 @@ realm defaults, so keycloak-config-cli updates those instead of adding more. */}
 {{- if $m.idp }}
 {{- $_ := set $d "verified" true }}
 {{- $_ := set $d "identityProviderAlias" $m.slug }}
+{{- /* An address in this domain goes straight to the IdP. */}}
+{{- $_ := set $d "autoRedirect" $r.idpOnly }}
 {{- end }}
 {{- $domains = append $domains $d }}
 {{- end }}
@@ -162,7 +164,9 @@ realm defaults, so keycloak-config-cli updates those instead of adding more. */}
 {{- if $m.idp }}
 {{- $idp := $m.idp }}
 {{- $type := $idp.type | default "oidc" }}
-{{- $config := dict "hideOnLogin" "true" "syncMode" "IMPORT" }}
+{{- /* FORCE: e-mail and names are updated from the IdP on every sign-in, so
+the IdP stays the source of truth. */}}
+{{- $config := dict "hideOnLogin" "true" "syncMode" (ternary "FORCE" "IMPORT" $r.idpOnly) }}
 {{- if eq $type "oidc" }}
 {{- /* An unquoted numeric client ID (Zitadel's, for example) is read as a
 float and silently rounded: 402487783786086903 becomes 402487783786086900.
@@ -193,7 +197,7 @@ logoutUrl) or SAML settings go in idp.config. */}}
   "providerId" $type
   "enabled" (ne (toString $m.active) "false")
   "trustEmail" true
-  "firstBrokerLoginFlowAlias" "first broker login"
+  "firstBrokerLoginFlowAlias" (ternary "potj first broker login" "first broker login" $r.idpOnly)
   "config" $config) }}
 {{- $_ := set $org "identityProviders" (list (dict "alias" $m.slug)) }}
 {{- end }}
@@ -215,6 +219,66 @@ logoutUrl) or SAML settings go in idp.config. */}}
 {{- end }}
 {{- if $orgs }}
 {{- $_ := set $realm "organizations" $orgs }}
+{{- end }}
+
+{{- /* Sign-in only through the municipality's IdP (realm.idpOnly) */}}
+{{- if $r.idpOnly }}
+{{- /* Browser flow: an existing session, an IdP hint (kc_idp_hint), or the
+organization step: the user gives an e-mail address and is redirected to
+the IdP linked to its domain (autoRedirect). There is no password form; an
+address in no municipality's domain gets an error. */}}
+{{- $exec := dict "userSetupAllowed" false }}
+{{- $flows := list
+  (dict "alias" "potj browser" "description" "Session, IdP hint or the municipality's IdP by e-mail domain; no passwords"
+    "providerId" "basic-flow" "topLevel" true "builtIn" false
+    "authenticationExecutions" (list
+      (merge (dict "authenticator" "auth-cookie" "requirement" "ALTERNATIVE" "priority" 10 "autheticatorFlow" false) $exec)
+      (merge (dict "authenticator" "identity-provider-redirector" "requirement" "ALTERNATIVE" "priority" 20 "autheticatorFlow" false) $exec)
+      (merge (dict "flowAlias" "potj browser organization" "requirement" "ALTERNATIVE" "priority" 30 "autheticatorFlow" true) $exec)))
+  (dict "alias" "potj browser organization" "description" "E-mail address, then the organization's IdP"
+    "providerId" "basic-flow" "topLevel" false "builtIn" false
+    "authenticationExecutions" (list
+      (merge (dict "authenticator" "organization" "requirement" "REQUIRED" "priority" 10 "autheticatorFlow" false) $exec)))
+  (dict "alias" "potj first broker login" "description" "Account from the IdP's data: no profile review, no linking by password"
+    "providerId" "basic-flow" "topLevel" true "builtIn" false
+    "authenticationExecutions" (list
+      (merge (dict "authenticator" "idp-review-profile" "authenticatorConfig" "potj review profile" "requirement" "REQUIRED" "priority" 10 "autheticatorFlow" false) $exec)
+      (merge (dict "authenticator" "idp-create-user-if-unique" "authenticatorConfig" "potj create unique user" "requirement" "REQUIRED" "priority" 20 "autheticatorFlow" false) $exec)
+      (merge (dict "flowAlias" "potj first broker login organization" "requirement" "CONDITIONAL" "priority" 30 "autheticatorFlow" true) $exec)))
+  (dict "alias" "potj first broker login organization" "description" "Make the new user a member of the IdP's organization"
+    "providerId" "basic-flow" "topLevel" false "builtIn" false
+    "authenticationExecutions" (list
+      (merge (dict "authenticator" "conditional-user-configured" "requirement" "REQUIRED" "priority" 10 "autheticatorFlow" false) $exec)
+      (merge (dict "authenticator" "idp-add-organization-member" "requirement" "REQUIRED" "priority" 20 "autheticatorFlow" false) $exec)))
+}}
+{{- $_ := set $realm "authenticationFlows" $flows }}
+{{- $_ := set $realm "authenticatorConfig" (list
+  (dict "alias" "potj review profile" "config" (dict "update.profile.on.first.login" "off"))
+  (dict "alias" "potj create unique user" "config" (dict "require.password.update.after.registration" "false"))) }}
+{{- $_ := set $realm "browserFlow" "potj browser" }}
+{{- $_ := set $realm "firstBrokerLoginFlow" "potj first broker login" }}
+{{- /* User profile: e-mail and names come from the IdP. Names are optional
+(an IdP without them must not cause a form), and users can't edit what the
+IdP overwrites on the next sign-in. */}}
+{{- $profile := .Files.Get "files/user-profile.json" | fromJson }}
+{{- $attrs := list }}
+{{- range $profile.attributes }}
+{{- $a := deepCopy . }}
+{{- if has $a.name (list "firstName" "lastName") }}
+{{- $_ := unset $a "required" }}
+{{- end }}
+{{- if has $a.name (list "username" "email" "firstName" "lastName") }}
+{{- $_ := set $a "permissions" (dict "view" (list "admin" "user") "edit" (list "admin")) }}
+{{- end }}
+{{- $attrs = append $attrs $a }}
+{{- end }}
+{{- $_ := set $profile "attributes" $attrs }}
+{{- /* Keycloak keeps the user profile as a realm component; that is the form
+keycloak-config-cli imports. */}}
+{{- $components := $realm.components }}
+{{- $_ := set $components "org.keycloak.userprofile.UserProfileProvider" (list
+  (dict "providerId" "declarative-user-profile" "subComponents" dict
+    "config" (dict "kc.user.profile.config" (list ($profile | toJson))))) }}
 {{- end }}
 
 {{- /* Local test users */}}

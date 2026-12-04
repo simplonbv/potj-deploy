@@ -85,6 +85,14 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
 - Keycloak Organizations enabled; one organization per municipality, alias =
   slug. Default client scope `organization` so ID token, access token and
   UserInfo carry the `organization` claim.
+- Sign-in only through the municipality's IdP (`realm.idpOnly`, on except
+  in the local cluster): the user gives an e-mail address and is redirected
+  to the IdP linked to its domain; `kc_idp_hint=<slug>` skips that step.
+  There is no password form. E-mail and names come from the IdP on every
+  sign-in (sync mode FORCE) and are never asked for: no profile review on
+  the first sign-in, first and last name optional, and an e-mail address
+  that already belongs to another account is an error, not a link by
+  password. The IdP must send `email`.
 - The `organization` claim is a plain string holding the slug (the
   organization mapper is single valued, without attributes or ids).
   Consumers refuse any other shape.
