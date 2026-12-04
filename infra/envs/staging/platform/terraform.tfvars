@@ -8,5 +8,5 @@ settings = {
   tem_domain         = true
   # Destroyed after each test: nothing to protect.
   protect_secrets  = false
-  idp_secret_names = []
+  idp_secret_names = ["idp-simplon"]
 }
