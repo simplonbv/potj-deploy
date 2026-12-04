@@ -206,7 +206,7 @@ terraform {
 ```hcl
 resource "scaleway_k8s_cluster" "potj" {
   name                        = "potj-${var.env}"
-  version                     = "1.36"            # see below
+  version                     = "1.37"            # see below
   cni                         = "cilium"
   type                        = var.env == "production" ? "kapsule-dedicated-4" : "kapsule"
   private_network_id          = module.network.private_network_id
@@ -238,9 +238,9 @@ resource "scaleway_k8s_pool" "zone" {
   SLA, audit logs); mutualized in staging. Known limit: the API endpoint
   sits behind a load balancer in the region's first zone, so losing that
   zone makes the API unreachable even though workloads keep running.
-- **Version**: start on 1.36 (supported, one behind 1.37) unless the
-  add-ons all support 1.37; minor upgrades by changing `version` in a
-  pull request, patch upgrades via `auto_upgrade`.
+- **Version**: 1.37, the newest minor version Kapsule offers (December
+  2026), checked on staging with all add-ons. Minor upgrades by changing
+  `version` in a pull request, patch upgrades via `auto_upgrade`.
 - **Node type**: File Storage's CSI driver is qualified on POP2 and needs at
   least one POP2 pool, so all pools are POP2. The chart requests add up to
   roughly 2.5 vCPU and 6 GB (web ×2, assets ×2, gomcp, Keycloak ×2,
