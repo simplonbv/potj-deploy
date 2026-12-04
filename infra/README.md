@@ -72,10 +72,12 @@ deploys to it:
   unmerged, gives staging back to `main`. To deploy `main` by hand: Actions
   → Staging → Run workflow.
 - **Forks:** PRs from forks are refused: they get no credentials.
-- **Nothing to deploy:** a deploy is skipped when `charts/`,
-  `environments/`, `infra/` and `platform/` (Markdown aside) are the same
-  as in the commit staging runs (its latest successful deployment); a PR
-  gets a comment saying so. A manual run always deploys.
+- **Only deploy-relevant changes:** the workflow starts only for changes
+  under `charts/`, `environments/`, `infra/` or `platform/` (Markdown
+  aside), to the workflow itself or to `scripts/staging-apply.sh`. For a
+  PR, GitHub compares the whole PR with `main`: a PR that touches none of
+  these can't deploy or take staging over. A manual run always deploys
+  `main`.
 
 Each deploy applies `platform`, copies the images named in
 `envs/staging/apps/terraform.tfvars` into the staging registry when they
