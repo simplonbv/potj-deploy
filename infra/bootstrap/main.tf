@@ -120,6 +120,13 @@ resource "scaleway_iam_api_key" "app" {
   application_id     = scaleway_iam_application.app[each.key].id
   default_project_id = scaleway_account_project.env[each.value.env].id
   description        = "potj-${each.value.env}-${each.value.app}"
+
+  lifecycle {
+    # Scaleway gives new keys a default expiry (one year). Rotate before it
+    # with `tofu apply -replace=...`; don't let the default force a
+    # replacement on every apply.
+    ignore_changes = [expires_at]
+  }
 }
 
 # Credentials the cluster needs, as JSON in Secret Manager. ESO reads
