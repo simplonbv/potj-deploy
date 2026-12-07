@@ -2,7 +2,8 @@
 {{- $fullname := include "potj.fullname" . }}
 {{- $u := .Values.embeddings.update }}
 # Makes the missing embeddings: of prompts from before the search had them,
-# and of prompts saved while the embeddings server was down.
+# of prompts saved while the embeddings server was down, and after a switch
+# to another model (docs/runbooks/change-embedding-model.md).
 apiVersion: batch/v1
 kind: CronJob
 metadata:

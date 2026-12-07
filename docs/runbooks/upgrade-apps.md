@@ -71,6 +71,8 @@ current version to the new one, and look for:
   combined with the one that stopped using them;
 - **new or changed settings** (`KIK_*`): add them to
   `environments/$env/app.yaml`, or to the chart if they need a Secret;
+- **another embedding model**: also follow
+  [its runbook](change-embedding-model.md), from step 6;
 - **changes to the tables gomcp reads** (prompts in the hub schemas):
   gomcp may need a matching change.
 
