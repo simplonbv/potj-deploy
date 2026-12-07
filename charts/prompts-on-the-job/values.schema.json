@@ -82,6 +82,17 @@
         }
       }
     },
+    "embeddings": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "replicas": {"type": "integer", "minimum": 1},
+        "update": {
+          "type": "object",
+          "properties": {"schedule": {"type": "string", "minLength": 1}}
+        }
+      }
+    },
     "postgresql": {
       "type": "object",
       "required": ["mode", "database", "roles"],

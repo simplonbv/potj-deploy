@@ -222,9 +222,10 @@ resource "helm_release" "app" {
       domain           = var.domain
       imagePullSecrets = [{ name = "registry-pull" }]
       image = {
-        server = { repository = "${var.registry_endpoint}/prompts-on-the-job-server" }
-        assets = { repository = "${var.registry_endpoint}/prompts-on-the-job-assets" }
-        tag    = var.kikos_image_tag
+        server     = { repository = "${var.registry_endpoint}/prompts-on-the-job-server" }
+        assets     = { repository = "${var.registry_endpoint}/prompts-on-the-job-assets" }
+        embeddings = { repository = "${var.registry_endpoint}/prompts-on-the-job-embeddings" }
+        tag        = var.kikos_image_tag
       }
       mcp = {
         image    = { repository = "${var.registry_endpoint}/gomcp", tag = var.mcp_image_tag }
@@ -305,6 +306,9 @@ resource "terraform_data" "verify" {
       for d in potj-web potj-assets potj-mcp; do
         kubectl -n ${local.namespace} rollout status deployment/$d --timeout=10m
       done
+      if kubectl -n ${local.namespace} get deployment/potj-embeddings >/dev/null 2>&1; then
+        kubectl -n ${local.namespace} rollout status deployment/potj-embeddings --timeout=10m
+      fi
       kubectl -n ${local.namespace} rollout status statefulset/potj-valkey --timeout=5m
       helm test potj -n ${local.namespace} --timeout 5m
     EOT

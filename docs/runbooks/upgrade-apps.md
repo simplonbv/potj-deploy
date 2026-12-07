@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **When** | A new release of prompts-on-the-job (server + assets images), a new gomcp (potj-mcp) release, or both |
+| **When** | A new release of prompts-on-the-job (server, assets and embeddings images), a new gomcp (potj-mcp) release, or both |
 | **Who** | Someone with the environment's CI key and state passphrase; a second person reviews the pull request |
 | **Duration** | 30–60 minutes for production, plus about an hour when rehearsing in staging |
 | **Impact** | Rolling update, no downtime expected. Migrations run before any new pod starts; if they fail, the old pods keep serving. |
@@ -13,7 +13,7 @@ Both applications are one Helm release (`potj`, chart
 version is two values in `infra/envs/<env>/apps/terraform.tfvars`:
 
 ```hcl
-kikos_image_tag = "0.2.2"  # server and assets, always the same release
+kikos_image_tag = "0.2.2"  # server, assets and embeddings, always the same release
 mcp_image_tag   = "0.1.0"  # gomcp, tested with kikos_image_tag
 ```
 
@@ -106,16 +106,25 @@ copy() {
 }
 copy "prompts-on-the-job/server:$kikos_image_tag" "prompts-on-the-job-server:$kikos_image_tag"
 copy "prompts-on-the-job/assets:$kikos_image_tag" "prompts-on-the-job-assets:$kikos_image_tag"
+copy "prompts-on-the-job/embeddings:$kikos_image_tag" "prompts-on-the-job-embeddings:$kikos_image_tag"
 copy "potj-mcp:$mcp_image_tag"                    "gomcp:$mcp_image_tag"
 ```
+
+Release 0.2.2 and older have no embeddings image: skip it there. With the
+first release that has one, also set `embeddings.enabled: true` in
+`environments/$env/app.yaml`. An hourly CronJob then makes the embeddings of
+the existing prompts; until it has run, a search finds those by their words
+only. To run it at once:
+`kubectl -n potj create job --from=cronjob/potj-update-embeddings embeddings-now`.
+Set it back to `false` when rolling back to 0.2.2 or older.
 
 Skip what is not changing. Tags are never reused: never push a different
 image under a tag that is already in the registry.
 
-**Check**: all three exist in the registry:
+**Check**: all of them exist in the registry:
 
 ```sh
-for i in prompts-on-the-job-server:$kikos_image_tag prompts-on-the-job-assets:$kikos_image_tag gomcp:$mcp_image_tag; do
+for i in prompts-on-the-job-server:$kikos_image_tag prompts-on-the-job-assets:$kikos_image_tag prompts-on-the-job-embeddings:$kikos_image_tag gomcp:$mcp_image_tag; do
   docker manifest inspect "$registry/$i" >/dev/null && echo "ok      $i" || echo "MISSING $i"
 done
 ```

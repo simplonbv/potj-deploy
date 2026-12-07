@@ -326,13 +326,13 @@ the team: the `gateway_api` resources then have to go (plan §4.3).
 
 Put the first release in the environment's registry: follow steps 2–3 of
 the [application upgrade runbook](upgrade-apps.md#2-pick-the-versions),
-which copy the released server, assets and gomcp images from ghcr.io
+which copy the released server, assets, embeddings and gomcp images from ghcr.io
 (there is no current version to compare with yet). Then set
 `kikos_image_tag` and `mcp_image_tag` in
 `infra/envs/$env/apps/terraform.tfvars` to `$kikos_image_tag` and `$mcp_image_tag`,
 and commit.
 
-**Check**: `docker manifest inspect` finds all three images in the
+**Check**: `docker manifest inspect` finds all the images in the
 Scaleway registry (upgrade runbook, step 3).
 
 ## 13. Application settings

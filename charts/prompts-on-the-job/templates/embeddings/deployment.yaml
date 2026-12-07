@@ -1,0 +1,71 @@
+{{- if .Values.embeddings.enabled }}
+{{- $fullname := include "potj.fullname" . }}
+{{- $e := .Values.embeddings }}
+# The server behind the prompt search (Text Embeddings Inference), with its
+# model in the image. While it is down, a search looks at the words only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-embeddings
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "potj.componentLabels" (dict "ctx" . "component" "embeddings") | nindent 4 }}
+spec:
+  replicas: {{ $e.replicas }}
+  selector:
+    matchLabels:
+      {{- include "potj.componentSelector" (dict "ctx" . "component" "embeddings") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "potj.componentLabels" (dict "ctx" . "component" "embeddings") | nindent 8 }}
+    spec:
+      {{- include "potj.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: embeddings
+          image: {{ include "potj.embeddingsImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml $e.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-embeddings
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "potj.componentLabels" (dict "ctx" . "component" "embeddings") | nindent 4 }}
+spec:
+  selector:
+    {{- include "potj.componentSelector" (dict "ctx" . "component" "embeddings") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}

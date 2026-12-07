@@ -244,6 +244,10 @@ jobs:
           }
           copy "prompts-on-the-job/server:$kikos" "prompts-on-the-job-server:$kikos"
           copy "prompts-on-the-job/assets:$kikos" "prompts-on-the-job-assets:$kikos"
+          # Only where the prompt search by meaning is on (values: embeddings).
+          if [ "$(yq '.embeddings.enabled // false' environments/staging/app.yaml)" = true ]; then
+            copy "prompts-on-the-job/embeddings:$kikos" "prompts-on-the-job-embeddings:$kikos"
+          fi
           copy "potj-mcp:$mcp" "gomcp:$mcp"
 
       - name: Apply addons

@@ -10,3 +10,9 @@ assets:
   replicas: 1
   pdb:
     enabled: false
+embeddings:
+  resources:
+    requests:
+      # Staging is one node: a rollout runs two of these pods, and with the
+      # chart's 500m each they do not fit (docs/scaleway.md, 13.2).
+      cpu: 100m

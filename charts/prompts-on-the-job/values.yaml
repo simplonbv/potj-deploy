@@ -24,7 +24,9 @@ image:
     repository: ghcr.io/simplonbv/prompts-on-the-job-server
   assets:
     repository: ghcr.io/simplonbv/prompts-on-the-job-assets
-  # -- One tag for server and assets: they come from the same build.
+  embeddings:
+    repository: ghcr.io/simplonbv/prompts-on-the-job/embeddings
+  # -- One tag for server, assets and embeddings: they are released together.
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -204,6 +206,33 @@ mcp:
     minReplicas: 1
     maxReplicas: 4
     targetCPUUtilizationPercentage: 75
+
+# -----------------------------------------------------------------------------
+# Embeddings: the prompt search by meaning (Text Embeddings Inference)
+# -----------------------------------------------------------------------------
+embeddings:
+  # -- Needs a prompts-on-the-job release after 0.2.2: the first with the
+  # embeddings image and the update_embeddings command. Off: a search looks
+  # at the words only.
+  enabled: false
+  replicas: 1
+  resources:
+    requests:
+      # People search while they type: keep its share on a busy node.
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  # -- CronJob that makes the missing embeddings.
+  update:
+    schedule: "17 * * * *"
+    activeDeadlineSeconds: 3000
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
 
 # -----------------------------------------------------------------------------
 # Valkey: cache and Channels layer, no persistence (plan §4.5)

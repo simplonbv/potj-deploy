@@ -118,6 +118,9 @@ helm upgrade --install potj "${root}/charts/prompts-on-the-job" \
 for deploy in potj-web potj-assets potj-mcp; do
   kubectl -n "${namespace}" rollout status "deployment/${deploy}" --timeout=10m
 done
+if kubectl -n "${namespace}" get deployment/potj-embeddings >/dev/null 2>&1; then
+  kubectl -n "${namespace}" rollout status deployment/potj-embeddings --timeout=10m
+fi
 kubectl -n "${namespace}" rollout status statefulset/potj-valkey --timeout=5m
 
 step "Done"
