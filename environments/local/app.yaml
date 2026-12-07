@@ -8,7 +8,7 @@ image:
     repository: ghcr.io/simplonbv/prompts-on-the-job/server
   assets:
     repository: ghcr.io/simplonbv/prompts-on-the-job/assets
-  tag: "0.2.2"
+  tag: "0.4.0"
   pullPolicy: IfNotPresent
 
 secrets:
@@ -32,6 +32,12 @@ assets:
   replicas: 1
   pdb:
     enabled: false
+
+embeddings:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
 
 mcp:
   image:

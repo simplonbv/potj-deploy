@@ -15,7 +15,7 @@ k3d; on Scaleway they are copied into the environment's registry
 | --- | --- | --- |
 | `ghcr.io/simplonbv/prompts-on-the-job/server:<version>` | prompts-on-the-job, `container/Containerfile`, target `server` | 8000 (daphne) |
 | `ghcr.io/simplonbv/prompts-on-the-job/assets:<version>` | prompts-on-the-job, `container/Containerfile`, target `assets` | 8080 (unprivileged nginx), serves `/assets/` |
-| `ghcr.io/simplonbv/prompts-on-the-job/embeddings:<version>` | prompts-on-the-job, `container/embeddings/Containerfile`; from the release after 0.2.2 | 8080 (Text Embeddings Inference), model in the image |
+| `ghcr.io/simplonbv/prompts-on-the-job/embeddings:<version>` | prompts-on-the-job, `container/embeddings/Containerfile`; from release 0.3.0 | 8080 (Text Embeddings Inference), model in the image |
 | `ghcr.io/simplonbv/potj-mcp:<version>` | potj-mcp (gomcp), `Containerfile`; not published yet | 8000 |
 
 All images run as a non-root numeric UID and work with

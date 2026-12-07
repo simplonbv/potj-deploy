@@ -28,7 +28,7 @@ variable "registry_host" {
 }
 
 variable "kikos_image_tag" {
-  description = "Immutable tag of the server and assets images (same build)."
+  description = "Immutable tag of the server, assets and embeddings images (same release)."
   type        = string
 }
 

@@ -211,7 +211,7 @@ mcp:
 # Embeddings: the prompt search by meaning (Text Embeddings Inference)
 # -----------------------------------------------------------------------------
 embeddings:
-  # -- Needs a prompts-on-the-job release after 0.2.2: the first with the
+  # -- Needs prompts-on-the-job 0.3.0 or later: the first release with the
   # embeddings image and the update_embeddings command. Off: a search looks
   # at the words only.
   enabled: false

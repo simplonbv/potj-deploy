@@ -11,6 +11,7 @@ assets:
   pdb:
     enabled: false
 embeddings:
+  enabled: true
   resources:
     requests:
       # Staging is one node: a rollout runs two of these pods, and with the

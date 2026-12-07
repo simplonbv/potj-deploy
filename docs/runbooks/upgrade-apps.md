@@ -13,7 +13,7 @@ Both applications are one Helm release (`potj`, chart
 version is two values in `infra/envs/<env>/apps/terraform.tfvars`:
 
 ```hcl
-kikos_image_tag = "0.2.2"  # server, assets and embeddings, always the same release
+kikos_image_tag = "0.4.0"  # server, assets and embeddings, always the same release
 mcp_image_tag   = "0.1.0"  # gomcp, tested with kikos_image_tag
 ```
 
@@ -84,7 +84,7 @@ chart's `mcp` section) and for changes to the queries against the Django
 tables.
 
 ```sh
-kikos_image_tag=0.2.2   # prompts-on-the-job, no "v"
+kikos_image_tag=0.4.0   # prompts-on-the-job, no "v"
 mcp_image_tag=0.1.0     # potj-mcp, no "v"
 ```
 
