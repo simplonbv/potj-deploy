@@ -1,25 +1,14 @@
 <#import "template.ftl" as layout>
-<@layout.registrationLayout displayInfo=true displayMessage=!messagesPerField.existsError('username'); section>
-    <#if section = "header">
-        ${msg("emailForgotTitle")}
-    <#elseif section = "form">
-        <form id="kc-reset-password-form" class="pat-form" action="${url.loginAction}" method="post">
-            <fieldset class="vertical">
-                <label><#if !realm.loginWithEmailAllowed>${msg("username")}<#elseif !realm.registrationEmailAsUsername>${msg("usernameOrEmail")}<#else>${msg("email")}</#if>
-                    <input type="text" id="username" name="username" required autofocus autocomplete="username"
-                           value="${(auth.attemptedUsername!'')}"
-                           aria-invalid="<#if messagesPerField.existsError('username')>true</#if>" dir="ltr">
-                    <#if messagesPerField.existsError('username')>
-                        <em class="warning message">${kcSanitize(messagesPerField.get('username'))?no_esc}</em>
-                    </#if>
-                </label>
-            </fieldset>
-            <div class="button-bar">
-                <button type="submit" class="pat-button default">${msg("doSubmit")}</button>
-            </div>
-            <p class="kik-sign-in-forgot"><a href="${url.loginUrl}">${msg("backToLogin")}</a></p>
-        </form>
-    <#elseif section = "info">
+<#-- Asking for a link to set a password: kik-os registration/password_reset_form.html. -->
+<@layout.registrationLayout showPageTitle=false displayMessage=!messagesPerField.existsError('username') formId="kc-reset-password-form"; section>
+    <#if section = "form">
         <p><#if realm.duplicateEmailsAllowed>${msg("emailInstructionUsername")}<#else>${msg("emailInstruction")}</#if></p>
+        <@layout.fieldError field="username" />
+        <fieldset class="vertical">
+            <@layout.textField label=msg("kikEmail") name="username" value=(auth.attemptedUsername!'') autocomplete="username" autofocus=true invalid=messagesPerField.existsError('username') />
+            <p class="kik-login-forgot"><a href="${url.loginUrl}">${msg("kikLogIn")}</a></p>
+        </fieldset>
+    <#elseif section = "buttons">
+        <button tabindex="0" type="submit" class="pat-button default">${msg("kikSendLink")}</button>
     </#if>
 </@layout.registrationLayout>
