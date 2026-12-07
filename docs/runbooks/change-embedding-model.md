@@ -3,21 +3,23 @@
 | | |
 | --- | --- |
 | **When** | The prompt search should use another embedding model, or a new revision of the current one |
-| **Who** | A developer who can release kik-prompts and prompts-on-the-job, and someone who can run the [upgrade runbook](upgrade-apps.md) |
+| **Who** | A developer who can release kik-prompts, prompts-on-the-job and gomcp, and someone who can run the [upgrade runbook](upgrade-apps.md) |
 | **Duration** | About a day to choose and measure the model, then a normal upgrade. A few thousand prompts take 15 minutes to an hour or more to process. |
 | **Impact** | No downtime. Until a prompt has its new embedding, a search only finds it by its words. Searches are slower while prompts are processed, so deploy outside office hours. |
 | **Rollback** | Deploy the previous release and make the embeddings again (see [Rolling back](#rolling-back)) |
 
-The model is not a setting. It is defined in two places, which must change
-in the same prompts-on-the-job release:
+The model is not a setting. It is defined in three places. The first two must
+change in the same prompts-on-the-job release; gomcp has its own release, which
+must be deployed together with it:
 
 | Repository | File | What |
 | --- | --- | --- |
 | kik-prompts | `prompts/embeddings.py` | `MODEL`: name, dimensions, prefixes and maximum distance |
 | prompts-on-the-job | `container/embeddings/Containerfile` | The model files in the image, and `SERVED_MODEL_NAME` |
+| gomcp | `internal/embeddings/embeddings.go` | `ModelName`, `Dimensions`, `MaxDistance` and `queryPrefix` |
 
 Every embedding is stored with the name of its model. A search skips
-embeddings of another model, and Kik-OS refuses answers from an embeddings
+embeddings of another model, and Kik-OS and gomcp refuse answers from an embeddings
 server that reports another name. A half-finished switch therefore gives
 fewer results, never wrong ones. The database needs no migration, also not
 for another number of dimensions.
@@ -139,11 +141,13 @@ unrelated terms find nothing.
 3. If the model needs more memory or CPU, change `embeddings.resources` in
    the chart. Staging has its own CPU value in
    `environments/staging/app.yaml`, because it runs on one node.
+4. In gomcp, set the same name, dimensions, query prefix and maximum distance
+   in `internal/embeddings/embeddings.go`, merge, and merge its release pull
+   request. Deploy this version together with the prompts-on-the-job release:
+   until both run, searches through MCP only look at the words.
 
-The MCP server (gomcp) does not use embeddings yet. Once it does, it needs
-the same model, and must be released together with this.
-
-**Check**: the release has an `embeddings` image on ghcr.io.
+**Check**: the prompts-on-the-job release has an `embeddings` image on ghcr.io,
+and there is a new gomcp image.
 
 ## 6. Deploy
 
@@ -202,7 +206,9 @@ release; until then, search keeps working on words.
 ## Completion checklist
 
 - [ ] Model chosen: Dutch, supported by TEI, licence, size
-- [ ] `MODEL` and `SERVED_MODEL_NAME` have the same, new name
+- [ ] `MODEL`, `SERVED_MODEL_NAME` and `ModelName` (gomcp) have the same, new
+      name
+- [ ] gomcp released with the same values as `MODEL`
 - [ ] Maximum distance measured and set
 - [ ] ADR-003 updated
 - [ ] Chart resources fit the model
