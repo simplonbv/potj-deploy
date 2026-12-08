@@ -5,8 +5,9 @@
      sign-in card (login-panel.html) without the password field and the
      forgotten-password line. Keycloak's hooks stay: the ids, the double-submit
      guard, the field error state, remember-me (off in the potj realm) and the
-     passkey data (after the card's form: forms may not nest). -->
-<@layout.registrationLayout showPageTitle=false displayInfo=(realm.password && realm.registrationAllowed && !registrationDisabled??) formGuard=true formId="kc-form-login"; section>
+     passkey data (after the card's form: forms may not nest). Under the logo
+     the installation's byline, as on kik-os's sign-in page (showByline). -->
+<@layout.registrationLayout showPageTitle=false showByline=true displayInfo=(realm.password && realm.registrationAllowed && !registrationDisabled??) formGuard=true formId="kc-form-login"; section>
     <#if section = "form">
         <#if realm.password && !usernameHidden??>
             <fieldset class="vertical">
