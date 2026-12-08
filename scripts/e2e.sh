@@ -136,7 +136,8 @@ fi
 # --- 4. public paths -------------------------------------------------------
 code="$(hcurl -o /dev/null -w '%{http_code}' "${mcp_url%/mcp}/.well-known/oauth-protected-resource" || true)"
 if [ "${code}" = 200 ]; then pass "MCP metadata through the gateway"; else fail "MCP metadata: ${code}"; fi
-for url in "${www_url}/livez" "${www_url}/healthz" "${mcp_url%/mcp}/healthz" "${mcp_url%/mcp}/readyz"; do
+for url in "${www_url}/livez" "${www_url}/healthz" "${mcp_url%/mcp}/healthz" "${mcp_url%/mcp}/readyz" \
+  "${mcp_url%/mcp}/metrics"; do
   code="$(hcurl -o /dev/null -w '%{http_code}' "${url}" || true)"
   if [ "${code}" = 404 ]; then pass "${url} is not public"; else fail "${url}: ${code}, not 404"; fi
 done

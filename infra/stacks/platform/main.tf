@@ -53,6 +53,26 @@ resource "scaleway_registry_namespace" "images" {
   is_public = false
 }
 
+# --- Cockpit: the metrics Alloy pushes (stacks/addons) ------------------------
+
+resource "scaleway_cockpit_source" "metrics" {
+  name           = "${local.name}-metrics"
+  type           = "metrics"
+  retention_days = 31 # Cockpit's default; longer costs extra
+}
+
+# Deprecated by the provider in favour of IAM keys, but IAM has no permission
+# set that can only push: the key would need ObservabilityFullAccess, which
+# can also delete data sources and alerts. Replace this once there is one
+# (scaleway/terraform-provider-scaleway issue 4732).
+resource "scaleway_cockpit_token" "push" {
+  name = "${local.name}-push-metrics"
+  scopes {
+    write_metrics = true
+    write_logs    = false
+  }
+}
+
 # --- Generated secrets -------------------------------------------------------
 
 resource "random_password" "generated" {
@@ -85,6 +105,7 @@ locals {
     "potj-db-mcp"                     = jsonencode(local.db.potj_mcp)
     "potj-keycloak-db"                = jsonencode(local.db.keycloak)
     "potj-db-ca"                      = module.postgres.ca_certificate
+    "cockpit-push-token"              = scaleway_cockpit_token.push.secret_key
     "postgres-instance-admin"         = jsonencode(module.postgres.instance_admin)
   }
 }

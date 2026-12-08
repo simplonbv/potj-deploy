@@ -2,7 +2,7 @@
 # cluster. Gateway API CRDs, cert-manager + Let's Encrypt ClusterIssuer,
 # Traefik (GatewayClass traefik behind the reserved LB IPs), External
 # Secrets Operator + ClusterSecretStore, Keycloak operator, Loki + Fluent
-# Bit, and the potj namespace. Providers are configured by the caller.
+# Bit, Alloy, and the potj namespace. Providers are configured by the caller.
 
 terraform {
   required_providers {
@@ -259,6 +259,104 @@ resource "helm_release" "fluent_bit" {
       EOT
     }
   })]
+}
+
+# --- Metrics: Alloy scrapes gomcp and pushes to Cockpit ---------------------------
+
+locals {
+  alloy_config = templatefile("${path.module}/metrics.alloy", {
+    app_namespace = var.app_namespace
+    push_url      = var.metrics_push_url
+  })
+}
+
+resource "kubernetes_namespace_v1" "monitoring" {
+  metadata {
+    name = "monitoring"
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "restricted"
+      "pod-security.kubernetes.io/warn"    = "restricted"
+      "pod-security.kubernetes.io/audit"   = "restricted"
+    }
+  }
+}
+
+resource "kubectl_manifest" "cockpit_token" {
+  yaml_body = yamlencode({
+    apiVersion = "external-secrets.io/v1"
+    kind       = "ExternalSecret"
+    metadata   = { name = "cockpit-token", namespace = kubernetes_namespace_v1.monitoring.metadata[0].name }
+    spec = {
+      refreshInterval = "1h"
+      secretStoreRef  = { kind = "ClusterSecretStore", name = "scaleway" }
+      target          = { name = "cockpit-token", creationPolicy = "Owner" }
+      data            = [{ secretKey = "token", remoteRef = { key = "name:cockpit-push-token" } }]
+    }
+  })
+  wait_for_rollout = false
+  depends_on       = [kubectl_manifest.secret_store]
+}
+
+resource "helm_release" "alloy" {
+  name       = "alloy"
+  namespace  = kubernetes_namespace_v1.monitoring.metadata[0].name
+  repository = "https://grafana.github.io/helm-charts"
+  chart      = "alloy"
+  version    = var.chart_versions.alloy
+  values = [yamlencode({
+    crds = { create = false }
+    # One replica: two would push every sample twice.
+    controller = {
+      type     = "deployment"
+      replicas = 1
+      volumes = {
+        extra = [
+          { name = "data", emptyDir = {} },
+          { name = "cockpit-token", secret = { secretName = "cockpit-token" } },
+        ]
+      }
+    }
+    # Without the sidecar the chart restarts Alloy when its configuration changes.
+    configReloader = { enabled = false }
+    global = {
+      podSecurityContext = {
+        runAsNonRoot   = true
+        runAsUser      = 473
+        runAsGroup     = 473
+        fsGroup        = 473
+        seccompProfile = { type = "RuntimeDefault" }
+      }
+    }
+    alloy = {
+      configMap       = { content = local.alloy_config }
+      storagePath     = "/var/lib/alloy/data"
+      enableReporting = false
+      securityContext = {
+        allowPrivilegeEscalation = false
+        readOnlyRootFilesystem   = true
+        capabilities             = { drop = ["ALL"] }
+      }
+      resources = {
+        requests = { cpu = "20m", memory = "128Mi" }
+        limits   = { memory = "256Mi" }
+      }
+      mounts = {
+        extra = [
+          { name = "data", mountPath = "/var/lib/alloy/data" },
+          { name = "cockpit-token", mountPath = "/etc/cockpit", readOnly = true },
+        ]
+      }
+    }
+    # Only finding the pods of the application namespace.
+    rbac = {
+      namespaces = [var.app_namespace]
+      rules      = [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }]
+    }
+    # Nothing needs to reach Alloy, other than the kubelet's probe.
+    service       = { enabled = false }
+    networkPolicy = { enabled = true, policyTypes = ["Ingress"], ingress = [] }
+  })]
+  depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app]
 }
 
 # --- The application namespace ---------------------------------------------------

@@ -26,6 +26,11 @@ variable "acme_server" {
   default = "https://acme-v02.api.letsencrypt.org/directory"
 }
 
+variable "metrics_push_url" {
+  description = "Cockpit data source that Alloy pushes the metrics to (platform output)."
+  type        = string
+}
+
 variable "app_namespace" {
   type    = string
   default = "potj"
@@ -39,6 +44,7 @@ variable "chart_versions" {
     external_secrets = string
     loki             = string
     fluent_bit       = string
+    alloy            = string
   })
   default = {
     cert_manager     = "v1.21.3"
@@ -46,5 +52,6 @@ variable "chart_versions" {
     external_secrets = "2.15.0"
     loki             = "7.7.0"
     fluent_bit       = "0.59.0"
+    alloy            = "1.16.0"
   }
 }

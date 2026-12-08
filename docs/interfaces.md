@@ -113,13 +113,15 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
 
 Environment: `DSN` (`postgresql://`), `ISSUER`, `AUDIENCE`
 (`prompt-gallery-api`), `URL` (`https://mcp.<domain>/`), `TRANSPORT=sse`,
-`PORT=8000`, optional `SSL_CERT_FILE` and `PROMPTS_EMBEDDING_URL` (as for the
-app).
+`PORT=8000`, `METRICS_PORT=9464`, optional `SSL_CERT_FILE` and
+`PROMPTS_EMBEDDING_URL` (as for the app).
 
 HTTP: `GET /healthz` → 200 without DB; `GET /readyz` → 200 when the DB
 answers a ping. `/mcp` and `/.well-known/oauth-protected-resource` as now.
 The gateway only forwards those last two; a new public path must be added to
-the HTTPRoute.
+the HTTPRoute. From 1.2.0 `GET /metrics` on its own port (`METRICS_PORT`,
+9464) has metrics in the Prometheus format; only
+`networkPolicy.metricsPeers` can reach it.
 
 Organization comes from the `organization` claim (rules above); queries run
 in schema `org_<slug>` (`SET LOCAL search_path` in a transaction, or

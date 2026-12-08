@@ -43,3 +43,7 @@ output "postgres" {
 output "secret_names" {
   value = setunion(module.secrets.names, [scaleway_secret.llm.name])
 }
+
+output "metrics_push_url" {
+  value = scaleway_cockpit_source.metrics.push_url
+}

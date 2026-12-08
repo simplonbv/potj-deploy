@@ -60,6 +60,8 @@ spec:
               value: sse
             - name: PORT
               value: "8000"
+            - name: METRICS_PORT
+              value: "9464"
             {{- if .Values.embeddings.enabled }}
             - name: PROMPTS_EMBEDDING_URL
               value: {{ printf "http://%s-embeddings:8080" $fullname | quote }}
@@ -71,6 +73,9 @@ spec:
           ports:
             - name: http
               containerPort: 8000
+            # Not in the Service: each pod is scraped by itself.
+            - name: metrics
+              containerPort: 9464
           startupProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: {{ $m.probes.startup.periodSeconds }}

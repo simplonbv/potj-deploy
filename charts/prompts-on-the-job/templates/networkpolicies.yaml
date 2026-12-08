@@ -97,6 +97,13 @@ spec:
       ports:
         - port: 8000
           protocol: TCP
+    {{- with $np.metricsPeers }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: 9464
+          protocol: TCP
+    {{- end }}
   egress:
     {{- include "potj.np.db" . | nindent 4 }}
     {{- include "potj.np.outside" . | nindent 4 }}

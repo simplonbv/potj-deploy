@@ -341,6 +341,9 @@ networkPolicy:
   # Default: any namespace. Local: the Traefik pods in namespace haven.
   gatewayPeers:
     - namespaceSelector: {}
+  # -- What may scrape the metrics of the MCP server (port 9464). Default:
+  # nothing.
+  metricsPeers: []
   egress:
     # -- DNS.
     dns:
