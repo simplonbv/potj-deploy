@@ -118,6 +118,8 @@ app).
 
 HTTP: `GET /healthz` → 200 without DB; `GET /readyz` → 200 when the DB
 answers a ping. `/mcp` and `/.well-known/oauth-protected-resource` as now.
+The gateway only forwards those last two; a new public path must be added to
+the HTTPRoute.
 
 Organization comes from the `organization` claim (rules above); queries run
 in schema `org_<slug>` (`SET LOCAL search_path` in a transaction, or

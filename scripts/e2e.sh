@@ -4,7 +4,8 @@
 #   2. a token for alice@leiden.test via potj-mcp-test (password grant),
 #      with organization "leiden" and audience prompt-gallery-api
 #   3. MCP initialize, tools/list and a tool call through the gateway
-#   4. web /livez and /healthz through the gateway
+#   4. web /livez and /healthz through the gateway, and only the public paths
+#      of the MCP server
 #   5. https://www.<domain>/ redirects to the IdM (OIDC)
 #
 # Usage: scripts/e2e.sh
@@ -137,6 +138,12 @@ fi
 for path in livez healthz; do
   code="$(hcurl -o /dev/null -w '%{http_code}' "${www_url}/${path}" || true)"
   if [ "${code}" = 200 ]; then pass "web /${path} through the gateway"; else fail "web /${path}: ${code}"; fi
+done
+code="$(hcurl -o /dev/null -w '%{http_code}' "${mcp_url%/mcp}/.well-known/oauth-protected-resource" || true)"
+if [ "${code}" = 200 ]; then pass "MCP metadata through the gateway"; else fail "MCP metadata: ${code}"; fi
+for path in healthz readyz; do
+  code="$(hcurl -o /dev/null -w '%{http_code}' "${mcp_url%/mcp}/${path}" || true)"
+  if [ "${code}" = 404 ]; then pass "MCP /${path} is not public"; else fail "MCP /${path}: ${code}, not 404"; fi
 done
 code="$(hcurl -o /dev/null -w '%{http_code}' "http://www.${domain}:8080/" || true)"
 if [ "${code}" = 301 ]; then pass "HTTP redirects to HTTPS"; else fail "HTTP -> HTTPS redirect: ${code}"; fi

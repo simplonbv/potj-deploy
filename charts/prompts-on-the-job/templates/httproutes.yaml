@@ -72,10 +72,14 @@ spec:
   hostnames:
     - {{ include "potj.mcpHost" . | quote }}
   rules:
+    # Only what MCP clients need: the probes on this port stay internal.
     - matches:
         - path:
-            type: PathPrefix
-            value: /
+            type: Exact
+            value: /mcp
+        - path:
+            type: Exact
+            value: /.well-known/oauth-protected-resource
       {{- with $r.mcp.filters }}
       filters:
         {{- toYaml . | nindent 8 }}
