@@ -5,7 +5,7 @@
 <@layout.registrationLayout showPageTitle=false formGuard=true formId="kc-form-login"; section>
     <#if section = "form">
         <fieldset class="vertical">
-            <@layout.textField label=msg("kikPassword") name="password" type="password" autocomplete="current-password" autofocus=true invalid=messagesPerField.existsError('password') />
+            <@layout.passwordField label=msg("kikPassword") name="password" autocomplete="current-password" autofocus=true invalid=messagesPerField.existsError('password') />
             <#if realm.resetPasswordAllowed>
                 <p class="kik-login-forgot"><a href="${url.loginResetCredentialsUrl}">${msg("kikForgotPassword")}</a></p>
             </#if>

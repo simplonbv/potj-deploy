@@ -6,8 +6,8 @@
         <@layout.fieldError field="password" />
         <@layout.fieldError field="password-confirm" />
         <fieldset class="vertical">
-            <@layout.textField label=msg("kikNewPassword") name="password-new" type="password" autocomplete="new-password" autofocus=true invalid=messagesPerField.existsError('password','password-confirm') />
-            <@layout.textField label=msg("kikNewPasswordAgain") name="password-confirm" type="password" autocomplete="new-password" invalid=messagesPerField.existsError('password-confirm') />
+            <@layout.passwordField label=msg("kikNewPassword") name="password-new" autocomplete="new-password" autofocus=true invalid=messagesPerField.existsError('password','password-confirm') />
+            <@layout.passwordField label=msg("kikNewPasswordAgain") name="password-confirm" autocomplete="new-password" invalid=messagesPerField.existsError('password-confirm') />
         </fieldset>
         <fieldset class="pat-checklist">
             <label><input type="checkbox" id="logout-sessions" name="logout-sessions" value="on"> ${msg("logoutOtherSessions")}</label>
