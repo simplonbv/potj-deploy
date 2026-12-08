@@ -5,10 +5,13 @@ name: Staging
 #
 # - a PR with the label `deploy-staging`, and again on each push to it.
 #   One open PR holds staging: labelling a second PR takes staging over and
-#   removes the label from the first, with a comment;
+#   removes the label from the first, with a comment. A stacked PR (based
+#   on another PR's branch) works the same, and deploys the whole stack up
+#   to its head;
 # - `main` on each push to it (a merged PR), on a manual run, and when the
-#   PR holding staging gives it up (label removed, or closed unmerged),
-#   unless another open PR holds staging.
+#   PR holding staging gives it up (label removed, closed unmerged, or
+#   merged into a branch other than main), unless another open PR holds
+#   staging.
 #
 # Only changes that affect a deploy start it (`paths`): charts/,
 # environments/, infra/, platform/ (Markdown aside), this workflow and
@@ -18,11 +21,11 @@ name: Staging
 #
 # Secrets come from the GitHub environment `staging`: SCW_ACCESS_KEY,
 # SCW_SECRET_KEY (the staging CI key), STATE_PASSPHRASE, LLM_API_KEY.
-# Pull requests from forks get no secrets and are refused.
+# Pull requests from forks get no secrets and a read-only token: labelling
+# one fails the run with an explanation, and it never holds staging.
 
 on:
-  pull_request:
-    branches: [main]
+  pull_request: # any base branch, for stacked PRs
     types: [labeled, unlabeled, synchronize, reopened, closed]
     paths: # keep in sync with push.paths
       - "charts/**"
@@ -77,6 +80,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           MERGED: ${{ github.event.pull_request.merged }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-staging') }}
           REF_NAME: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
@@ -85,9 +89,11 @@ jobs:
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           skip() { echo "$1"; out deploy false; }
 
-          # Open PRs other than this one that hold staging.
+          # Open PRs other than this one that hold staging. A PR from a fork
+          # can keep the label (see below), but never holds staging.
           holders() {
-            gh pr list -R "$REPO" --state open --label "$LABEL" --json number -q '.[].number' \
+            gh pr list -R "$REPO" --state open --label "$LABEL" --json number,isCrossRepository \
+              -q '.[] | select(.isCrossRepository | not) | .number' \
               | grep -vx "${PR:-0}" || true
           }
 
@@ -105,28 +111,31 @@ jobs:
           }
 
           deploy_pr() {
-            if [ "$HEAD_REPO" != "$REPO" ]; then
-              gh pr edit "$PR" -R "$REPO" --remove-label "$LABEL"
-              gh pr comment "$PR" -R "$REPO" --body "Pull requests from forks can't be deployed to staging: they get no credentials. Push the branch to ${REPO} instead."
-              skip "PR #${PR} comes from a fork (${HEAD_REPO})."
-              return
-            fi
             echo "Deploying PR #${PR} @ ${HEAD_SHA}"
             out deploy true; out ref "$HEAD_SHA"; out pr "$PR"
           }
 
+          # A run for a PR from a fork has a read-only token and no secrets, so
+          # it can't change labels, comment or deploy (not even main).
+          if [ "$EVENT" = pull_request ] && [ "$HEAD_REPO" != "$REPO" ]; then
+            if [ "$ACTION/$EVENT_LABEL" = "labeled/$LABEL" ]; then
+              echo "::error::Pull requests from forks can't be deployed to staging: they get no credentials. Push the branch to ${REPO} and open the pull request from there."
+              exit 1
+            fi
+            skip "PR #${PR} comes from a fork (${HEAD_REPO}): nothing to do."
+            exit 0
+          fi
+
           case "${EVENT}/${ACTION}" in
             pull_request/labeled)
               [ "$EVENT_LABEL" = "$LABEL" ] || { skip "Label ${EVENT_LABEL}: nothing to do."; exit 0; }
-              if [ "$HEAD_REPO" = "$REPO" ]; then
-                # Take over. Label changes made with GITHUB_TOKEN start no
-                # workflow runs, so this triggers no deploy of main.
-                for other in $(holders); do
-                  gh pr edit "$other" -R "$REPO" --remove-label "$LABEL"
-                  gh pr comment "$other" -R "$REPO" --body "Staging was taken over by #${PR}. Add the \`${LABEL}\` label again to deploy this pull request."
-                  echo "Took staging over from PR #${other}."
-                done
-              fi
+              # Take over. Label changes made with GITHUB_TOKEN start no
+              # workflow runs, so this triggers no deploy of main.
+              for other in $(holders); do
+                gh pr edit "$other" -R "$REPO" --remove-label "$LABEL"
+                gh pr comment "$other" -R "$REPO" --body "Staging was taken over by #${PR}. Add the \`${LABEL}\` label again to deploy this pull request."
+                echo "Took staging over from PR #${other}."
+              done
               deploy_pr
               ;;
             pull_request/synchronize | pull_request/reopened)
@@ -137,7 +146,7 @@ jobs:
               ;;
             pull_request/closed)
               if [ "$HAS_LABEL" != true ]; then skip "PR #${PR} didn't hold staging."
-              elif [ "$MERGED" = true ]; then skip "Merged: the push to main deploys main."
+              elif [ "$MERGED/$BASE_REF" = true/main ]; then skip "Merged: the push to main deploys main."
               else deploy_main ""; fi
               ;;
             push/* | workflow_dispatch/*)

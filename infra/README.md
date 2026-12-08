@@ -67,17 +67,21 @@ deploys to it:
   commit staging runs.
 - **One PR at a time:** labelling a second PR takes staging over; the
   first PR loses the label and gets a comment saying so.
+- **Stacked PRs:** a PR based on another PR's branch can be deployed too.
+  That deploys its head, so the PRs below it as well. A push to a lower PR
+  doesn't deploy it again; update the stacked branch for that.
 - **`main` otherwise:** a push to `main` (a merged PR) deploys `main`,
-  unless an open PR holds staging. Removing the label, or closing the PR
-  unmerged, gives staging back to `main`. To deploy `main` by hand: Actions
-  → Staging → Run workflow.
+  unless an open PR holds staging. Removing the label, closing the PR
+  unmerged, or merging it into another branch than `main` gives staging
+  back to `main`. To deploy `main` by hand: Actions → Staging → Run
+  workflow.
 - **Forks:** PRs from forks are refused: they get no credentials.
 - **Only deploy-relevant changes:** the workflow starts only for changes
   under `charts/`, `environments/`, `infra/` or `platform/` (Markdown
   aside), to the workflow itself or to `scripts/staging-apply.sh`. For a
-  PR, GitHub compares the whole PR with `main`: a PR that touches none of
-  these can't deploy or take staging over. A manual run always deploys
-  `main`.
+  PR, GitHub compares the whole PR with its base branch: a PR that
+  touches none of these can't deploy or take staging over. A manual run
+  always deploys `main`.
 
 Each deploy applies `platform`, copies the images named in
 `envs/staging/apps/terraform.tfvars` into the staging registry when they
