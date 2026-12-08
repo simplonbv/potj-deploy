@@ -4,12 +4,15 @@ domain: prompts.example.org
 imagePullSecrets:
   - name: ghcr-pull
 image:
-  tag: "1.0.0"        # immutable tag of server + assets (same build)
+  tag: "1.0.0"        # immutable tag of server, assets and embeddings
 mcp:
   image:
     tag: "1.0.0"      # gomcp tag tested with this server tag
   database:
     target: replica
+
+embeddings:
+  enabled: true
 
 secrets:
   # Keys: KIK_SECRET_KEY, KIK_OS_SECRET_KEY, KIK_ADMIN_PASSWORD,

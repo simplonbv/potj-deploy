@@ -24,9 +24,9 @@ charts/
                         HTTP listener that only redirects (cert-manager TLS)
   potj-idm/             Keycloak CR, its CNPG database, auth.<domain> route,
                         realm potj as code (keycloak-config-cli hook Job)
-  prompts-on-the-job/   web, assets, mcp, Valkey, CNPG Cluster or external
-                        PostgreSQL, db-init + setup hook Jobs,
-                        NetworkPolicies, helm tests
+  prompts-on-the-job/   web, assets, mcp, embeddings (prompt search), Valkey,
+                        CNPG Cluster or external PostgreSQL, db-init + setup
+                        hook Jobs, NetworkPolicies, helm tests
 platform/
   cnpg/                 CloudNativePG operator (pinned chart) + install.sh
   keycloak-operator/    Keycloak operator manifests (vendored, pinned) +

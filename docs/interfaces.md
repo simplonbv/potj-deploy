@@ -15,6 +15,7 @@ k3d; on Scaleway they are copied into the environment's registry
 | --- | --- | --- |
 | `ghcr.io/simplonbv/prompts-on-the-job/server:<version>` | prompts-on-the-job, `container/Containerfile`, target `server` | 8000 (daphne) |
 | `ghcr.io/simplonbv/prompts-on-the-job/assets:<version>` | prompts-on-the-job, `container/Containerfile`, target `assets` | 8080 (unprivileged nginx), serves `/assets/` |
+| `ghcr.io/simplonbv/prompts-on-the-job/embeddings:<version>` | prompts-on-the-job, `container/embeddings/Containerfile`; from release 0.3.0 | 8080 (Text Embeddings Inference), model in the image |
 | `ghcr.io/simplonbv/potj-mcp:<version>` | potj-mcp (gomcp), `Containerfile`; not published yet | 8000 |
 
 All images run as a non-root numeric UID and work with
@@ -32,6 +33,7 @@ Entrypoint commands (`container/entrypoint.sh`):
 | `web` | daphne on 8000 | `potj_app` |
 | `k8s-setup` | 1. `migrate` (central); 2. `potj_hubs_sync --file "$KIK_MUNICIPALITIES_FILE" --grant-usage-to "$KIK_GRANT_USAGE_TO"`; 3. `kik_setup` (first admin + LLM; no hub). No `collectstatic`. | `potj_admin` |
 | `wait-migrations` | Loops `migrate --check` (every 5 s) until it succeeds, then exits 0 | `potj_app` |
+| `update_embeddings --only-missing` | Makes the embeddings prompts lack (hourly CronJob) | `potj_app` |
 | `setup` | Unchanged (compose) | — |
 
 The database role is chosen only by `KIK_DATABASE_USER` /
@@ -44,6 +46,7 @@ Environment (besides the existing `KIK_*`, see `.env.example`):
 | `KIK_MUNICIPALITIES_FILE` | Path to the municipality list (YAML, below) |
 | `KIK_GRANT_USAGE_TO` | Comma-separated roles that get `USAGE` on every hub schema, e.g. `potj_app,potj_mcp` |
 | `KIK_OIDC_CREATE_HUBS` | `yes` (default, old behaviour) / `no`: sign-in never creates hubs |
+| `PROMPTS_EMBEDDING_URL` | The embeddings server; empty: the prompt search looks at the words only |
 | `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` | Extra CA bundle (local `haven-ca` + system roots) |
 
 HTTP: `GET /livez` → `200 ok` (liveness: no host check, authentication,

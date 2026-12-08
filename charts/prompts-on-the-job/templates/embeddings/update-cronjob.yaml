@@ -1,0 +1,61 @@
+{{- if .Values.embeddings.enabled }}
+{{- $fullname := include "potj.fullname" . }}
+{{- $u := .Values.embeddings.update }}
+# Makes the missing embeddings: of prompts from before the search had them,
+# of prompts saved while the embeddings server was down, and after a switch
+# to another model (docs/runbooks/change-embedding-model.md).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $fullname }}-update-embeddings
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "potj.componentLabels" (dict "ctx" . "component" "update-embeddings") | nindent 4 }}
+spec:
+  schedule: {{ $u.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ $u.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "potj.componentLabels" (dict "ctx" . "component" "update-embeddings") | nindent 12 }}
+        spec:
+          {{- include "potj.podCommon" . | nindent 10 }}
+          restartPolicy: Never
+          securityContext:
+            {{- toYaml (mustMergeOverwrite (deepCopy .Values.podSecurityContext) .Values.web.podSecurityContext) | nindent 12 }}
+          {{- with include "potj.caInitContainer" . }}
+          initContainers:
+            {{- . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: update-embeddings
+              image: {{ include "potj.serverImage" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: [update_embeddings, --only-missing]
+              env:
+                {{- include "potj.webEnv" . | nindent 16 }}
+                {{- include "potj.dbEnv" (dict "ctx" . "role" "app" "host" (include "potj.dbHostPrimary" .)) | nindent 16 }}
+              securityContext:
+                {{- toYaml .Values.containerSecurityContext | nindent 16 }}
+              resources:
+                {{- toYaml $u.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: data-scratch
+                  mountPath: /srv/data
+                {{- include "potj.caVolumeMounts" . | nindent 16 }}
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            - name: data-scratch
+              emptyDir: {}
+            {{- include "potj.caVolumes" . | nindent 12 }}
+{{- end }}

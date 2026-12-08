@@ -8,6 +8,7 @@ layout in [infra/README.md](../../infra/README.md).
 | --- | --- |
 | [Initial setup](setup.md) | Once: from an empty Scaleway organisation to production |
 | [Upgrade the applications](upgrade-apps.md) | A new prompts-on-the-job release or gomcp build |
+| [Change the embedding model](change-embedding-model.md) | The prompt search should use another model |
 | [Provision a new municipality](add-municipality.md) | A municipality signs up with its own identity provider |
 
 Every runbook starts with a summary (when, who, duration, impact), gives

@@ -10,5 +10,7 @@ web:
     KIK_LLM_MODEL: ""   # choose the model
 assets:
   replicas: 2
+embeddings:
+  enabled: true
 mcp:
   replicas: 1

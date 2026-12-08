@@ -65,6 +65,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- printf "%s:%s" .Values.image.assets.repository (.Values.image.tag | default .Chart.AppVersion) }}
 {{- end }}
 
+{{- define "potj.embeddingsImage" -}}
+{{- printf "%s:%s" .Values.image.embeddings.repository (.Values.image.tag | default .Chart.AppVersion) }}
+{{- end }}
+
 {{- define "potj.mcpImage" -}}
 {{- printf "%s:%s" .Values.mcp.image.repository (.Values.mcp.image.tag | default .Chart.AppVersion) }}
 {{- end }}
@@ -223,6 +227,10 @@ An explicit value, else the value in the existing Secret, else a random one
     secretKeyRef: {name: {{ include "potj.valkeySecret" . }}, key: password}
 - name: KIK_REDIS_URL
   value: {{ printf "redis://:$(VALKEY_PASSWORD)@%s-valkey:6379/0" (include "potj.fullname" .) | quote }}
+{{- if .Values.embeddings.enabled }}
+- name: PROMPTS_EMBEDDING_URL
+  value: {{ printf "http://%s-embeddings:8080" (include "potj.fullname" .) | quote }}
+{{- end }}
 # Hubs come only from the municipality list (plan §4.7).
 - name: KIK_OIDC_CREATE_HUBS
   value: "no"
