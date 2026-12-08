@@ -13,7 +13,8 @@
     info     a line under the body (when displayInfo)
 
   A page that gives a formId gets the card as one <form id="modal-panel-body">
-  posting to the login action; formId is Keycloak's own id for the form, kept
+  posting to the login action (or formAction, where the page posts elsewhere:
+  the consent page posts to url.oauthAction); formId is Keycloak's own id for the form, kept
   as a data attribute, and formGuard turns on the double-submit guard (the
   button named "login" is disabled on submit). Without a formId the card is a
   <div>: for pages that only tell something (error.ftl, info.ftl) and for the
@@ -28,7 +29,7 @@
     <#local kikType ={"success": "info"}[type]!type>
     <p class="pat-message ${kikType}" role="alert">${kcSanitize(summary)?no_esc}</p>
 </#macro>
-<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true formGuard=false formId="">
+<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true formGuard=false formId="" formAction="">
 <#local cardTag = formId?has_content?then("form", "div")>
 <#local assets = properties.kikAssetsUrl!"/assets">
 <!DOCTYPE html>
@@ -95,7 +96,7 @@
     id="modal-panel-body"
     class="modal-panel-body pat-form"<#if formId?has_content>
     method="post"
-    action="${url.loginAction}"
+    action="<#if formAction?has_content>${formAction}<#else>${url.loginAction}</#if>"
     data-kc-form="${formId}"<#if formGuard>
     onsubmit="if (this.login) this.login.disabled = true; return true;"</#if></#if>>
     <div class="splash-header"><#include "kik-os-logo.ftl"></div>
