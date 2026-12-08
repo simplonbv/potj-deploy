@@ -29,7 +29,7 @@
     <#local kikType ={"success": "info"}[type]!type>
     <p class="pat-message ${kikType}" role="alert">${kcSanitize(summary)?no_esc}</p>
 </#macro>
-<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true formGuard=false formId="" formAction="">
+<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true showSplash=true modalToolbar=false formGuard=false formId="" formAction="">
 <#local cardTag = formId?has_content?then("form", "div")>
 <#local assets = properties.kikAssetsUrl!"/assets">
 <!DOCTYPE html>
@@ -110,6 +110,20 @@
 <div id="pat-modal-panel-space" class="modal-space">
     <dialog class="small kik-login pat-modal-panel" id="pat-modal-panel" open>
         <div class="modal-panel-contents pat-scroll-box pat-injection-sentinel" id="modal-panel-contents">
+<#-- modalToolbar: the page's title on a modal header bar instead of an h2
+     in the card - pat_toolbar's markup for a modal (patterns' modal-panel.html:
+     toolbar_type "modal-toolbar", the title its h1.toolbar-title), so it is
+     dressed as every modal's bar in kik-os. -->
+<#if modalToolbar>
+            <div class="pat-toolbar modal-toolbar" id="modal-panel-toolbar">
+                <div id="toolbar-navigation-area-modal-panel-toolbar" class="toolbar-area navigation">
+                    <div class="toolbar-section navigation">
+                        <h1 class="toolbar-title" id="kc-page-title"><#nested "header"></h1>
+                    </div>
+                </div>
+                <div id="toolbar-functions-area-modal-panel-toolbar" class="toolbar-area functions"></div>
+            </div>
+</#if>
 <${cardTag}
     id="modal-panel-body"
     class="modal-panel-body pat-form"<#if formId?has_content>
@@ -117,7 +131,7 @@
     action="<#if formAction?has_content>${formAction}<#else>${url.loginAction}</#if>"
     data-kc-form="${formId}"<#if formGuard>
     onsubmit="if (this.login) this.login.disabled = true; return true;"</#if></#if>>
-    <div class="splash-header"><#include "kik-os-logo.ftl"></div>
+    <#if showSplash><div class="splash-header"><#include "kik-os-logo.ftl"></div></#if>
 
     <div class="container">
         <#if realm.internationalizationEnabled && locale.supported?size gt 1>
