@@ -60,6 +60,10 @@ spec:
               value: sse
             - name: PORT
               value: "8000"
+            {{- if .Values.embeddings.enabled }}
+            - name: PROMPTS_EMBEDDING_URL
+              value: {{ printf "http://%s-embeddings:8080" $fullname | quote }}
+            {{- end }}
             {{- include "potj.caEnv" . | nindent 12 }}
             {{- with $m.extraEnv }}
             {{- toYaml . | nindent 12 }}

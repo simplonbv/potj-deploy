@@ -113,7 +113,8 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
 
 Environment: `DSN` (`postgresql://`), `ISSUER`, `AUDIENCE`
 (`prompt-gallery-api`), `URL` (`https://mcp.<domain>/`), `TRANSPORT=sse`,
-`PORT=8000`, optional `SSL_CERT_FILE`.
+`PORT=8000`, optional `SSL_CERT_FILE` and `PROMPTS_EMBEDDING_URL` (as for the
+app).
 
 HTTP: `GET /healthz` → 200 without DB; `GET /readyz` → 200 when the DB
 answers a ping. `/mcp` and `/.well-known/oauth-protected-resource` as now.
