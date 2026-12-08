@@ -65,6 +65,8 @@
          plate and hairline off until the card is scrolled. -->
     <script defer src="${assets}/libraries/kik-os/components/disable-modernizr/disable-modernizr.js"></script>
     <script defer src="${assets}/libraries/patterns/bundle/artefacts/bundle.min.js"></script>
+    <#-- The password eye (Patterns form/pat-password-toggle.js), as kik-os loads it. -->
+    <script defer src="${assets}/libraries/patterns/form/pat-password-toggle.js"></script>
     <script type="importmap">
         {
             "imports": {
