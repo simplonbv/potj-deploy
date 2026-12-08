@@ -18,6 +18,9 @@ dir="${root}/infra/envs/staging/${stage}"
 log="$(mktemp)"
 trap 'rm -f "${log}"' EXIT
 
+# Cockpit's Grafana (addons) takes the Scaleway key as a header.
+export GRAFANA_HTTP_HEADERS="{\"X-Auth-Token\": \"${SCW_SECRET_KEY:?}\"}"
+
 tofu -chdir="${dir}" init -input=false -no-color >/dev/null
 status=0
 tofu -chdir="${dir}" apply -auto-approve -input=false -no-color -lock-timeout=10m 2>&1 \

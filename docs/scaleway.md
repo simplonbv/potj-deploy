@@ -57,7 +57,7 @@ charts stay: OpenTofu installs them with the `hashicorp/helm` provider's
 | --- | --- | --- |
 | `bootstrap` | Scaleway projects, IAM applications and policies for CI, state buckets | `scaleway` (applied by a human, rarely) |
 | `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data source | `scaleway`, `random` |
-| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki + Fluent Bit, Alloy, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes` |
+| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki + Fluent Bit, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
 | `apps` | The three releases from `charts/`: `potj-gateway`, then `potj-idm`, then `potj` (`depends_on` gives the order of `dev-up.sh`) | `helm` |
 
 The stages are separate states. The `helm` and `kubernetes` providers can't
@@ -280,7 +280,12 @@ project's Cockpit: Grafana → Explore, for example
 `sum by (potj_organization) (increase(potj_mcp_requests_total[1d]))`. So
 Cockpit also holds the organizations' slugs.
 
-- The configuration is `infra/stacks/addons/metrics.alloy`.
+- The dashboard "MCP server" is in the folder "Prompts on the Job" of that
+  Grafana. The `addons` stage installs every
+  `infra/stacks/addons/dashboards/*.json`. To change one: edit it in Grafana,
+  export the JSON (without "Export for sharing externally") and commit it.
+  The next apply replaces what was only changed in Grafana.
+- The configuration of Alloy is `infra/stacks/addons/metrics.alloy`.
 - Port 9464 is not in the Service or the HTTPRoute, and the network policy
   only lets Alloy reach it (`networkPolicy.metricsPeers`).
 - Alloy has a Cockpit token that can only push metrics. The provider calls
