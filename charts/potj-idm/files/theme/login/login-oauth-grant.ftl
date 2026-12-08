@@ -1,13 +1,11 @@
 <#import "template.ftl" as layout>
-<#-- Consent: an app asks for access to the user's account. The card with the
-     app's name as the title, the question and the scopes as patterns rich
+<#-- Consent: an app asks for access to the user's account. No title (Daniel,
+     2026-12-08: "remove the H2 and its contents"): the card holds the question and the scopes as patterns rich
      text (pat-rich), Yes and No in the card's button bar. The card is the one
      form, posting to Keycloak's OAuth action; Keycloak reads which button
      was pressed from its name (accept or cancel). -->
-<@layout.registrationLayout bodyClass="oauth" formId="kc-oauth-form" formAction=url.oauthAction; section>
-    <#if section = "header">
-        <#if client.name?has_content>${msg("oauthGrantTitle", advancedMsg(client.name))}<#else>${msg("oauthGrantTitle", client.clientId)}</#if>
-    <#elseif section = "form">
+<@layout.registrationLayout bodyClass="oauth" showPageTitle=false formId="kc-oauth-form" formAction=url.oauthAction; section>
+    <#if section = "form">
         <input type="hidden" name="code" value="${oauth.code}">
         <article id="kc-oauth" class="pat-rich">
             <#if client.attributes.logoUri??>
