@@ -87,6 +87,24 @@
             </#outputformat>
         </script>
     </#if>
+    <script>
+        <#-- The eye on a password field (patterns form-field-password): the
+             hosts' password-toggle.js, which the theme does not load, in
+             short. The button names what it will do next. -->
+        document.addEventListener("click", (event) => {
+            const eye = event.target.closest("button.password-toggle");
+            if (!eye) {
+                return;
+            }
+            const input = eye.parentElement.querySelector("input");
+            const shown = input.type === "password";
+            input.type = shown ? "text" : "password";
+            eye.setAttribute("aria-pressed", String(shown));
+            eye.setAttribute("aria-label", shown ? eye.dataset.labelHide : eye.dataset.labelShow);
+            eye.classList.toggle("icon-eye", !shown);
+            eye.classList.toggle("icon-eye-off", shown);
+        });
+    </script>
 </head>
 <body class="${bodyClass}" dir="<#if realm.internationalizationEnabled && (locale.rtl)!false>rtl<#else>ltr</#if>" data-page-id="login-${pageId}">
 <div id="pat-modal-panel-space" class="modal-space">
@@ -118,19 +136,26 @@
             <h2 id="kc-page-title"><#nested "header"></h2>
         </#if>
 
-        <#if auth?has_content && auth.showUsername() && !auth.showResetCredentials()>
-            <#nested "show-username">
-            <p id="kc-username" class="kik-login-username">
-                <strong id="kc-attempted-username">${auth.attemptedUsername}</strong>
-                <a id="reset-login" href="${url.loginRestartFlowUrl}">${msg("restartLoginTooltip")}</a>
-            </p>
-        </#if>
-
         <#-- App-initiated actions should not see warnings about the need to
              complete the action during login. -->
         <#if displayMessage && message?has_content && (message.type != 'warning' || !isAppInitiatedAction??)>
             <@kikMessage type=message.type summary=message.summary />
         </#if>
+
+        <#-- Who is signing in: the e-mail address from the first step as a
+             locked field (patterns form-field-email, input_disabled: the
+             visible input renamed <name>__display, so it never posts). The
+             way back to type another one is a link in the button bar. -->
+        <#if auth?has_content && auth.showUsername() && !auth.showResetCredentials()>
+            <#nested "show-username">
+            <fieldset class="vertical" id="kc-username">
+                <label class="is-disabled">
+                    ${msg("kikEmail")}
+                    <input tabindex="0" type="email" id="kc-attempted-username" name="username__display" value="${auth.attemptedUsername}" disabled>
+                </label>
+            </fieldset>
+        </#if>
+
 
         <#nested "form">
 
@@ -155,6 +180,9 @@
 
     <div class="modal-panel-footer modal-panel-main-button-bar pat-button-bar pat-bumper">
         <#nested "buttons">
+        <#if auth?has_content && auth.showUsername() && !auth.showResetCredentials()>
+            <a tabindex="0" id="reset-login" class="pat-button" href="${url.loginRestartFlowUrl}">${msg("kikOtherAddress")}</a>
+        </#if>
     </div>
 </${cardTag}>
         <#-- Forms of their own, which may not sit inside the card's form. -->
@@ -197,6 +225,14 @@
 <label class="">
     ${label}
     <input tabindex="0" type="${type}" id="${(id?has_content)?then(id, name)}" name="${name}" value="${value}"<#if autocomplete?has_content> autocomplete="${autocomplete}"</#if><#if autofocus> autofocus</#if> required<#if invalid> aria-invalid="true"</#if> dir="ltr">
+</label>
+</#macro>
+<#-- A password field as patterns' form-field-password renders it: the label
+     with the input and the eye button that shows or hides what is typed. -->
+<#macro passwordField label name autocomplete autofocus=false invalid=false id="">
+<label class="">
+    ${label}
+    <input tabindex="0" type="password" data-eye-toggle="1" id="${(id?has_content)?then(id, name)}" name="${name}" value="" autocomplete="${autocomplete}"<#if autofocus> autofocus</#if> required<#if invalid> aria-invalid="true"</#if> dir="ltr"><button type="button" tabindex="0" class="password-toggle iconified icon-eye" data-label-show="${msg("kikShowPassword")}" data-label-hide="${msg("kikHidePassword")}" aria-pressed="false" aria-label="${msg("kikShowPassword")}"></button>
 </label>
 </#macro>
 <#macro fieldError field>
