@@ -261,6 +261,10 @@ resource "helm_release" "app" {
           namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = "traefik" } }
           podSelector       = { matchLabels = { "app.kubernetes.io/name" = "traefik" } }
         }]
+        metricsPeers = [{
+          namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = "monitoring" } }
+          podSelector       = { matchLabels = { "app.kubernetes.io/name" = "alloy" } }
+        }]
         egress = {
           database = [{ ipBlock = { cidr = var.private_network_cidr } }]
           # auth.<domain> may be short-circuited from the LB IP to the

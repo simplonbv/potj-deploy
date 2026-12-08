@@ -100,3 +100,7 @@ output "private_network_cidr" {
 output "postgres" {
   value = module.platform.postgres
 }
+
+output "metrics_push_url" {
+  value = module.platform.metrics_push_url
+}

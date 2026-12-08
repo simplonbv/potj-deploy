@@ -1,0 +1,49 @@
+// Grafana Alloy: scrape the gomcp pods and push the result to Cockpit.
+// A template: OpenTofu fills in the namespace and the push URL (main.tf).
+// Every sample pushed is billed (docs/scaleway.md §13.1).
+
+discovery.kubernetes "mcp" {
+  role = "pod"
+  namespaces {
+    names = ["${app_namespace}"]
+  }
+  selectors {
+    role  = "pod"
+    label = "app.kubernetes.io/name=prompts-on-the-job,app.kubernetes.io/component=mcp"
+  }
+}
+
+discovery.relabel "mcp" {
+  targets = discovery.kubernetes.mcp.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_port_name"]
+    regex         = "metrics"
+    action        = "keep"
+  }
+  // Finished pods keep their address for a while.
+  rule {
+    source_labels = ["__meta_kubernetes_pod_phase"]
+    regex         = "Succeeded|Failed"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "instance"
+  }
+}
+
+prometheus.scrape "mcp" {
+  job_name        = "potj-mcp"
+  targets         = discovery.relabel.mcp.output
+  scrape_interval = "60s"
+  forward_to      = [prometheus.remote_write.cockpit.receiver]
+}
+
+prometheus.remote_write "cockpit" {
+  endpoint {
+    url = "${push_url}"
+    // Read for every push, so a new token is used without a restart.
+    bearer_token_file = "/etc/cockpit/token"
+  }
+}

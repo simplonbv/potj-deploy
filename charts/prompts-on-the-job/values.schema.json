@@ -163,7 +163,10 @@
     },
     "networkPolicy": {
       "type": "object",
-      "properties": {"enabled": {"type": "boolean"}}
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "metricsPeers": {"type": "array", "items": {"type": "object"}}
+      }
     }
   },
   "allOf": [
