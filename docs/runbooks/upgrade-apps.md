@@ -221,7 +221,7 @@ the rollout check and `helm test`.
 ```sh
 domain=$(tofu -chdir=infra/envs/$env/platform output -raw domain)
 kubectl -n potj get deploy -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image
-curl -s -o /dev/null -w '%{http_code}\n' https://www.$domain/healthz       # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://www.$domain/              # 302, to the sign-in
 curl -s https://mcp.$domain/.well-known/oauth-protected-resource | jq .resource
 helm -n potj history potj --max 3                                          # last: deployed
 ```

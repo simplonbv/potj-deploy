@@ -52,7 +52,7 @@ Environment (besides the existing `KIK_*`, see `.env.example`):
 HTTP: `GET /livez` → `200 ok` (liveness: no host check, authentication,
 hub or database query); `GET /healthz` → `200 ok` (readiness: queries the
 database; needs an allowed `Host`). Behind a proxy that sets
-`X-Forwarded-Proto`.
+`X-Forwarded-Proto`. Both are internal: the gateway answers 404.
 
 ## Municipality list
 
@@ -118,6 +118,8 @@ app).
 
 HTTP: `GET /healthz` → 200 without DB; `GET /readyz` → 200 when the DB
 answers a ping. `/mcp` and `/.well-known/oauth-protected-resource` as now.
+The gateway only forwards those last two; a new public path must be added to
+the HTTPRoute.
 
 Organization comes from the `organization` claim (rules above); queries run
 in schema `org_<slug>` (`SET LOCAL search_path` in a transaction, or

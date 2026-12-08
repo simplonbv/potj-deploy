@@ -36,6 +36,24 @@ spec:
       backendRefs:
         - name: {{ $fullname }}-assets
           port: 8080
+    # The health endpoints are internal. A rule without a backend would answer
+    # 500, so ask the assets server for a file that does not exist: a 404.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /livez
+        - path:
+            type: PathPrefix
+            value: /healthz
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /not-found
+      backendRefs:
+        - name: {{ $fullname }}-assets
+          port: 8080
     # Everything else, including WebSockets, to daphne.
     - matches:
         - path:
@@ -72,10 +90,14 @@ spec:
   hostnames:
     - {{ include "potj.mcpHost" . | quote }}
   rules:
+    # Only what MCP clients need: the probes on this port stay internal.
     - matches:
         - path:
-            type: PathPrefix
-            value: /
+            type: Exact
+            value: /mcp
+        - path:
+            type: Exact
+            value: /.well-known/oauth-protected-resource
       {{- with $r.mcp.filters }}
       filters:
         {{- toYaml . | nindent 8 }}

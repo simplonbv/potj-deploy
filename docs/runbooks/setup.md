@@ -359,7 +359,7 @@ rollout check and `helm test`.
 
 ```sh
 kubectl -n potj get certificate          # all Ready (Let's Encrypt, HTTP-01)
-curl -sI https://www.promptsonthejob.nl/livez
+curl -sI https://www.promptsonthejob.nl/  # 302, to the sign-in
 curl -s  https://auth.promptsonthejob.nl/realms/potj/.well-known/openid-configuration | jq .issuer
 ```
 
