@@ -9,7 +9,7 @@
                 <#if !usernameHidden??>
                     <@layout.textField label=msg("kikEmail") name="username" value=(login.username!'') autocomplete=(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'username') autofocus=true invalid=messagesPerField.existsError('username','password') />
                 </#if>
-                <@layout.textField label=msg("kikPassword") name="password" type="password" autocomplete="current-password" autofocus=usernameHidden?? invalid=messagesPerField.existsError('username','password') />
+                <@layout.passwordField label=msg("kikPassword") name="password" autocomplete="current-password" autofocus=usernameHidden?? invalid=messagesPerField.existsError('username','password') />
                 <#if realm.resetPasswordAllowed>
                     <p class="kik-login-forgot"><a href="${url.loginResetCredentialsUrl}">${msg("kikForgotPassword")}</a></p>
                 </#if>
