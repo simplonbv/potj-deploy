@@ -41,6 +41,12 @@
     <link rel="stylesheet" href="${assets}/kik-os/kik-os.built.css">
     <link rel="stylesheet" href="${assets}/kik-os/kik-os-components.built.css">
     <link rel="stylesheet" href="${assets}/libraries/kik-os/components/login-panel/login-panel.css">
+    <#-- Patternslib, as kik-os's own pages load it (disable-modernizr first,
+         then the bundle): the classes the CSS reads come from its patterns -
+         pat-scroll-box's scroll-position-top on the card keeps a modal bar's
+         plate and hairline off until the card is scrolled. -->
+    <script defer src="${assets}/libraries/kik-os/components/disable-modernizr/disable-modernizr.js"></script>
+    <script defer src="${assets}/libraries/patterns/bundle/artefacts/bundle.min.js"></script>
     <script type="importmap">
         {
             "imports": {
@@ -109,11 +115,7 @@
 <body class="${bodyClass}" dir="<#if realm.internationalizationEnabled && (locale.rtl)!false>rtl<#else>ltr</#if>" data-page-id="login-${pageId}">
 <div id="pat-modal-panel-space" class="modal-space">
     <dialog class="small kik-login pat-modal-panel" id="pat-modal-panel" open>
-<#-- scroll-position-top is pat-scroll-box's class for "not scrolled": with
-     no Patternslib script on these pages nothing sets it, so it is written
-     here, or the modal bar's plate and hairline (patterns modal.css,
-     .modal-toolbar::after) would show at rest. -->
-        <div class="modal-panel-contents pat-scroll-box pat-injection-sentinel scroll-position-top" id="modal-panel-contents">
+        <div class="modal-panel-contents pat-scroll-box pat-injection-sentinel" id="modal-panel-contents">
 <#-- modalToolbar: the page's title on a modal header bar instead of an h2
      in the card - pat_toolbar's markup for a modal (patterns' modal-panel.html:
      toolbar_type "modal-toolbar", the title its h1.toolbar-title), so it is
