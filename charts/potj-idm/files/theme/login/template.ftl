@@ -12,6 +12,12 @@
     header   the page's title (when showPageTitle)
     info     a line under the body (when displayInfo)
 
+  showByline puts the logo in a link to Kik-OS's home on the web and, when
+  the installation has a name (theme.properties kikInstallationName), the
+  byline "<name>, powered by Kik-OS" under it, the name linking to the info
+  URL where there is one: kik-os's registration/login.html, markup and all
+  (kik_tags.installation_byline). The e-mail step (login-username.ftl) has it.
+
   A page that gives a formId gets the card as one <form id="modal-panel-body">
   posting to the login action (or formAction, where the page posts elsewhere:
   the consent page posts to url.oauthAction); formId is Keycloak's own id for the form, kept
@@ -29,7 +35,19 @@
     <#local kikType ={"success": "info"}[type]!type>
     <p class="pat-message ${kikType}" role="alert">${kcSanitize(summary)?no_esc}</p>
 </#macro>
-<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true showSplash=true modalToolbar=false formGuard=false formId="" formAction="">
+<#-- The byline under the logo (kik-os kik_tags.installation_byline): the
+     message's own words escaped, its two places filled with the name (bold,
+     linked to the info URL where there is one) and the link to Kik-OS. -->
+<#macro kikByline>
+    <#local name = (properties.kikInstallationName!"")?trim>
+    <#if name?has_content>
+        <#local url = (properties.kikInstallationInfoUrl!"")?trim>
+        <#local nameHtml><strong class="kik-login-byline-name"><#if url?starts_with("https://") || url?starts_with("http://")><a href="${url}" target="_blank" rel="noopener">${name}</a><#else>${name}</#if></strong></#local>
+        <#local kikHtml><a href="${properties.kikOsHomeUrl}" target="_blank" rel="noopener">Kik-OS</a></#local>
+        <p class="kik-login-byline">${msg("kikInstallationByline", "@KIK_NAME@", "@KIK_OS@")?esc?markup_string?replace("@KIK_NAME@", nameHtml?markup_string)?replace("@KIK_OS@", kikHtml?markup_string)?no_esc}</p>
+    </#if>
+</#macro>
+<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true showSplash=true showByline=false modalToolbar=false formGuard=false formId="" formAction="">
 <#local cardTag = formId?has_content?then("form", "div")>
 <#local assets = properties.kikAssetsUrl!"/assets">
 <!DOCTYPE html>
@@ -137,7 +155,7 @@
     action="<#if formAction?has_content>${formAction}<#else>${url.loginAction}</#if>"
     data-kc-form="${formId}"<#if formGuard>
     onsubmit="if (this.login) this.login.disabled = true; return true;"</#if></#if>>
-    <#if showSplash><div class="splash-header"><#include "kik-os-logo.ftl"></div></#if>
+    <#if showSplash><div class="splash-header"><#if showByline><a class="kik-login-home" href="${properties.kikOsHomeUrl}" target="_blank" rel="noopener" aria-label="Kik-OS"><#include "kik-os-logo.ftl"></a><@kikByline /><#else><#include "kik-os-logo.ftl"></#if></div></#if>
 
     <div class="container">
         <#if realm.internationalizationEnabled && locale.supported?size gt 1>

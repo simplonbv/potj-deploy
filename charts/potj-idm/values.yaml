@@ -73,6 +73,14 @@ keycloak:
     # -- Where the Django app serves its static files; empty uses
     # https://www.<domain>[:port]/assets.
     assetsUrl: ""
+    # -- The installation's name, as in kik-os Configuration -> Installation
+    # (Installatienaam). Set: the e-mail step shows "<name>, powered by
+    # Kik-OS" under the logo, as kik-os's own sign-in page does. Empty: no
+    # byline. Keycloak cannot read kik-os's settings, so it is set here.
+    installationName: ""
+    # -- The installation's info URL (Configuration -> Installation,
+    # Informatie-URL), http(s): the name in the byline links to it.
+    installationInfoUrl: ""
   bootstrapAdmin:
     # -- Secret with keys username/password for the bootstrap admin user.
     # Empty: generated (<fullname>-bootstrap-admin) and kept across upgrades.
