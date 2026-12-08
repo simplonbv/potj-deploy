@@ -1,7 +1,7 @@
 <#import "template.ftl" as layout>
 <#-- A message (link sent, password set, an action to take): kik-os
      registration/password_reset_done.html — the text, one way on. -->
-<@layout.registrationLayout displayMessage=false showPageTitle=false formSends=false; section>
+<@layout.registrationLayout displayMessage=false showPageTitle=false; section>
     <#if section = "form">
         <div id="kc-info-message">
             <p>${message.summary}<#if requiredActions??><#list requiredActions>: <b><#items as reqActionItem>${kcSanitize(msg("requiredAction.${reqActionItem}"))?no_esc}<#sep>, </#items></b></#list></#if></p>

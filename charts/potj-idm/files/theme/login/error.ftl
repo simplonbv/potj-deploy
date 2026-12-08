@@ -1,6 +1,6 @@
 <#import "template.ftl" as layout>
 <#-- Something went wrong: the warning, and the way back to the app. -->
-<@layout.registrationLayout displayMessage=false showPageTitle=false formSends=false; section>
+<@layout.registrationLayout displayMessage=false showPageTitle=false; section>
     <#if section = "form">
         <div id="kc-error-message">
             <@layout.kikMessage type="warning" summary=message.summary />

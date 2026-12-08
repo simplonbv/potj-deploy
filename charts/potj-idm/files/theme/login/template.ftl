@@ -12,12 +12,15 @@
     header   the page's title (when showPageTitle)
     info     a line under the body (when displayInfo)
 
-  The card is always one <form id="modal-panel-body">: formAction (default
-  the login action) says where it goes, formSends=false leaves the action out
-  (a page that only tells something: error.ftl and info.ftl, where Keycloak
-  has no action to give), formGuard turns on the double-submit
-  guard (the button named "login" is disabled on submit), formId keeps
-  Keycloak's own id for the form as a data attribute.
+  A page that gives a formId gets the card as one <form id="modal-panel-body">
+  posting to the login action; formId is Keycloak's own id for the form, kept
+  as a data attribute, and formGuard turns on the double-submit guard (the
+  button named "login" is disabled on submit). Without a formId the card is a
+  <div>: for pages that only tell something (error.ftl, info.ftl) and for the
+  pages inherited from Keycloak's base theme (consent, logout, OTP, ...).
+  Those bring their own form, and forms may not nest; on some of them,
+  such as consent, Keycloak has no login action and reading url.loginAction
+  fails the page.
 -->
 <#macro kikMessage type summary>
     <#-- kik-os has warning/error/info/notice; a failed sign-in is an error,
@@ -25,7 +28,8 @@
     <#local kikType ={"success": "info"}[type]!type>
     <p class="pat-message ${kikType}" role="alert">${kcSanitize(summary)?no_esc}</p>
 </#macro>
-<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true formAction="" formGuard=false formId="" formSends=true>
+<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false showPageTitle=true formGuard=false formId="">
+<#local cardTag = formId?has_content?then("form", "div")>
 <#local assets = properties.kikAssetsUrl!"/assets">
 <!DOCTYPE html>
 <html lang="${lang}"<#if realm.internationalizationEnabled> dir="${(locale.rtl)?then('rtl','ltr')}"</#if>>
@@ -87,13 +91,13 @@
 <div id="pat-modal-panel-space" class="modal-space">
     <dialog class="small kik-login pat-modal-panel" id="pat-modal-panel" open>
         <div class="modal-panel-contents pat-scroll-box pat-injection-sentinel" id="modal-panel-contents">
-<form
+<${cardTag}
     id="modal-panel-body"
+    class="modal-panel-body pat-form"<#if formId?has_content>
     method="post"
-    class="modal-panel-body pat-form"
-    <#if formSends>action="${(formAction?has_content)?then(formAction, url.loginAction)}"</#if><#if formId?has_content>
-    data-kc-form="${formId}"</#if><#if formGuard>
-    onsubmit="if (this.login) this.login.disabled = true; return true;"</#if>>
+    action="${url.loginAction}"
+    data-kc-form="${formId}"<#if formGuard>
+    onsubmit="if (this.login) this.login.disabled = true; return true;"</#if></#if>>
     <div class="splash-header"><#include "kik-os-logo.ftl"></div>
 
     <div class="container">
@@ -151,7 +155,7 @@
     <div class="modal-panel-footer modal-panel-main-button-bar pat-button-bar pat-bumper">
         <#nested "buttons">
     </div>
-</form>
+</${cardTag}>
         <#-- Forms of their own, which may not sit inside the card's form. -->
         <#if auth?has_content && auth.showTryAnotherWayLink()>
             <form id="kc-select-try-another-way-form" action="${url.loginAction}" method="post" hidden>
