@@ -15,7 +15,7 @@ Each stage has its own state, applied in this order:
 | Stage | Creates | Needs |
 | --- | --- | --- |
 | `platform` | VPC, Kapsule, PostgreSQL, LB IPs, DNS, TEM, registry, Secret Manager secrets, Cockpit data source | `bootstrap` |
-| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Loki + Fluent Bit, Alloy (metrics), namespace `potj` | `platform` state |
+| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Loki + Fluent Bit, Alloy (metrics), Grafana dashboards, namespace `potj` | `platform` state |
 | `apps` | ExternalSecrets, `potj-gateway`, `potj-idm`, `potj` releases, rollout check + `helm test` | `addons`, images in the registry |
 
 Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
@@ -27,6 +27,7 @@ Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
 | --- | --- |
 | `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` | Scaleway provider and the S3 state backend (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` with the same values) |
 | `SCW_CONFIG_PATH` | A file that does not exist, so no `scw` CLI profile counts as a second source of credentials, region or zone ([setup runbook](../docs/runbooks/setup.md#3-organisation-api-key), step 3). Region and zone come only from the provider blocks. |
+| `GRAFANA_HTTP_HEADERS` | `addons`: signs in to Cockpit's Grafana with the same key, as `{"X-Auth-Token": "<SCW_SECRET_KEY>"}` |
 | `TF_VAR_state_passphrase` | State encryption; one passphrase per environment, kept in the password manager and the GitHub environment |
 | `TF_VAR_llm_api_key` | `platform`: written to Secret Manager write-only, never stored in the state |
 
@@ -44,6 +45,7 @@ the database spike, images, the Keycloak administrators) and
 export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"
 export SCW_ACCESS_KEY=... SCW_SECRET_KEY=...
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
+export GRAFANA_HTTP_HEADERS="{\"X-Auth-Token\": \"$SCW_SECRET_KEY\"}"
 export TF_VAR_state_passphrase=... TF_VAR_llm_api_key=...
 for stage in platform addons apps; do
   tofu -chdir=infra/envs/production/$stage init

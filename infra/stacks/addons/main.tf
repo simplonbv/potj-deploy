@@ -2,7 +2,7 @@
 # cluster. Gateway API CRDs, cert-manager + Let's Encrypt ClusterIssuer,
 # Traefik (GatewayClass traefik behind the reserved LB IPs), External
 # Secrets Operator + ClusterSecretStore, Keycloak operator, Loki + Fluent
-# Bit, Alloy, and the potj namespace. Providers are configured by the caller.
+# Bit, Alloy, the Grafana dashboards, and the potj namespace. Providers are configured by the caller.
 
 terraform {
   required_providers {
@@ -11,6 +11,7 @@ terraform {
     kubernetes    = { source = "hashicorp/kubernetes" }
     kubectl       = { source = "alekc/kubectl" }
     kustomization = { source = "kbst/kustomization" }
+    grafana       = { source = "grafana/grafana" }
   }
 }
 
@@ -357,6 +358,21 @@ resource "helm_release" "alloy" {
     networkPolicy = { enabled = true, policyTypes = ["Ingress"], ingress = [] }
   })]
   depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app]
+}
+
+# --- Dashboards in Cockpit's Grafana ----------------------------------------------
+
+resource "grafana_folder" "potj" {
+  uid   = "potj"
+  title = "Prompts on the Job"
+}
+
+resource "grafana_dashboard" "this" {
+  for_each    = fileset("${path.module}/dashboards", "*.json")
+  folder      = grafana_folder.potj.uid
+  config_json = file("${path.module}/dashboards/${each.key}")
+  # Git is the source: replace what was changed in Grafana.
+  overwrite = true
 }
 
 # --- The application namespace ---------------------------------------------------

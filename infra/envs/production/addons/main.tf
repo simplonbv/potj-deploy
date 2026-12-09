@@ -5,6 +5,7 @@ terraform {
     kubernetes    = { source = "hashicorp/kubernetes", version = "~> 3.6" }
     kubectl       = { source = "alekc/kubectl", version = "~> 3.0" }
     kustomization = { source = "kbst/kustomization", version = "~> 0.9" }
+    grafana       = { source = "grafana/grafana", version = "~> 5.1" }
   }
 }
 
@@ -61,6 +62,13 @@ provider "kubectl" {
 
 provider "kustomization" {
   kubeconfig_raw = local.platform.kubeconfig_file
+}
+
+# Cockpit's Grafana. The API key comes from GRAFANA_HTTP_HEADERS
+# (infra/README.md "Credentials").
+provider "grafana" {
+  url  = "https://${local.platform.project_id}.dashboard.cockpit.scaleway.com"
+  auth = "anonymous"
 }
 
 module "addons" {

@@ -224,6 +224,7 @@ export SCW_CONFIG_PATH="$HOME/.config/scw/none.yaml"   # see step 3
 export SCW_DEFAULT_ORGANIZATION_ID=...                 # as in step 3; scw needs it
 export SCW_ACCESS_KEY='<CI access key of $env>' SCW_SECRET_KEY='<CI secret key of $env>'
 export AWS_ACCESS_KEY_ID=$SCW_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$SCW_SECRET_KEY
+export GRAFANA_HTTP_HEADERS="{\"X-Auth-Token\": \"$SCW_SECRET_KEY\"}"   # Cockpit's Grafana
 export TF_VAR_state_passphrase='<state passphrase of $env>'
 export TF_VAR_llm_api_key='<LLM key>'
 ```
