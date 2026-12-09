@@ -181,7 +181,23 @@ Refuse anything but a string. */}}
 {{- $_ := set $config "useJwksUrl" "true" }}
 {{- $_ := set $config "pkceEnabled" "true" }}
 {{- $_ := set $config "pkceMethod" "S256" }}
-{{- $_ := set $config "defaultScope" "openid email profile" }}
+{{- /* Scopes asked of the IdP: openid email profile, plus idp.extraScopes
+for an IdP that releases a claim only under its own scope. To replace the
+whole list instead, set idp.config.defaultScope. */}}
+{{- $scopes := list "openid" "email" "profile" }}
+{{- if not (kindIs "invalid" $idp.extraScopes) }}
+{{- if not (kindIs "slice" $idp.extraScopes) }}
+{{- fail (printf "municipality %q: idp.extraScopes must be a list (extraScopes: [scope, …])" $m.slug) }}
+{{- end }}
+{{- range $idp.extraScopes }}
+{{- /* RFC 6749 scope-token: printable ASCII, no space, " or \ */}}
+{{- if not (regexMatch `^[!#-\[\]-~]+$` (toString .)) }}
+{{- fail (printf "municipality %q: idp.extraScopes entry %q is not a valid OAuth scope" $m.slug (toString .)) }}
+{{- end }}
+{{- $scopes = append $scopes (toString .) }}
+{{- end }}
+{{- end }}
+{{- $_ := set $config "defaultScope" ($scopes | uniq | join " ") }}
 {{- if $idp.clientSecretRef }}
 {{- $_ := set $config "clientSecret" (printf "$(env:%s)" (include "potj-idm.idpSecretEnv" $m.slug)) }}
 {{- end }}

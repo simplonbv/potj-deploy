@@ -194,6 +194,7 @@ municipalities:
       issuer: https://login.example/...
       clientId: abc
       clientSecretRef: {name: idp-leiden, key: clientSecret}
+      extraScopes: [groups] # optional: scopes on top of openid email profile
       config:               # Keycloak IdP settings, e.g. the OIDC endpoints
         authorizationUrl: https://login.example/.../authorize
         tokenUrl: https://login.example/.../token

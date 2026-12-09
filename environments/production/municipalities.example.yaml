@@ -10,6 +10,7 @@ municipalities:
       issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0
       clientId: "00000000-0000-0000-0000-000000000000"   # always quoted
       clientSecretRef: {name: idp-voorbeeld, key: clientSecret}
+      # extraScopes: [groups]   # asked for on top of openid email profile
       # Keycloak does not discover OIDC endpoints on import: give them here.
       config:
         authorizationUrl: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/oauth2/v2.0/authorize
