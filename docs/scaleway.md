@@ -45,7 +45,7 @@ flowchart TB
 | DNS | — | Scaleway Domains & DNS, records in OpenTofu |
 | Images | ghcr.io | Scaleway Container Registry `nl-ams` (private namespace) |
 | Mail | SMTP relay | Transactional Email (TEM), fr-par only |
-| Logs / metrics | Loki | Loki + Fluent Bit in the cluster (Haven check); Cockpit for Scaleway-side metrics and those of gomcp (§4.4) |
+| Logs / metrics | Loki | Loki + Fluent Bit in the cluster (Haven check); Cockpit for Scaleway-side metrics, those of gomcp and the logs of namespace `potj` (§4.4) |
 
 ## 2. Everything from OpenTofu
 
@@ -56,7 +56,7 @@ charts stay: OpenTofu installs them with the `hashicorp/helm` provider's
 | Stage (own state) | What | Providers |
 | --- | --- | --- |
 | `bootstrap` | Scaleway projects, IAM applications and policies for CI, state buckets | `scaleway` (applied by a human, rarely) |
-| `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data source | `scaleway`, `random` |
+| `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data sources | `scaleway`, `random` |
 | `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki + Fluent Bit, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
 | `apps` | The three releases from `charts/`: `potj-gateway`, then `potj-idm`, then `potj` (`depends_on` gives the order of `dev-up.sh`) | `helm` |
 
@@ -270,7 +270,7 @@ resource "scaleway_k8s_pool" "zone" {
   zone takes the entry point down until the LB is recreated in another zone
   (documented in the runbook, tested once in staging).
 
-### 4.4 Metrics
+### 4.4 Metrics and logs
 
 Cockpit does not scrape; custom metrics have to be pushed to it. One
 Grafana Alloy pod (namespace `monitoring`, `addons` stage) scrapes port 9464
@@ -291,6 +291,20 @@ Cockpit also holds the organizations' slugs.
 - Alloy has a Cockpit token that can only push metrics. The provider calls
   `scaleway_cockpit_token` deprecated and prefers IAM keys, but IAM has no
   permission set that only allows pushing (December 2026).
+
+Fluent Bit sends every pod's log to Loki in the cluster (14 days), and the
+logs of namespace `potj` (the applications, Keycloak and the setup Jobs)
+also to the Cockpit data source `potj-<env>-logs`, which keeps them for 7
+days. View them in the same Grafana: Explore, data source
+`potj-<env>-logs`, for example
+`{kubernetes_namespace_name="potj", kubernetes_container_name="mcp"} |= "ERROR"`.
+
+- Fluent Bit has its own token, which can only push logs. It reads the
+  token when it starts: after a new token, restart the DaemonSet
+  (`kubectl -n logging rollout restart daemonset/fluent-bit`).
+- Cockpit holds what the logs contain, personal data included, for 7 days.
+- Other namespaces only go to the cluster's Loki. Their volume, such as
+  Traefik's, would cost more than it is worth.
 
 ## 5. Managed PostgreSQL
 
@@ -557,7 +571,7 @@ redesign.
 | Object Storage, Container Registry, Secret Manager | state, file backups, ~10 GB images, ~25 secrets | ~2 |
 | DNS | External zone for `promptsonthejob.nl` ⁴ | 5.11 |
 | Transactional Email | Free tier | ~0 |
-| Cockpit | Scaleway-side metrics are free; those of gomcp cost €0.15 per million samples ⁶ | ~1–5 |
+| Cockpit | Scaleway-side metrics are free; those of gomcp cost €0.15 per million samples ⁶, the logs of `potj` €0.35 per GB | ~1–5 + logs |
 | **Total** | | **≈ €215** (+ €5 for the staging zone) |
 
 What the MVP profile gives up, compared with §4–§6:

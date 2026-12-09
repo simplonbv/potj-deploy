@@ -53,7 +53,7 @@ resource "scaleway_registry_namespace" "images" {
   is_public = false
 }
 
-# --- Cockpit: the metrics Alloy pushes (stacks/addons) ------------------------
+# --- Cockpit: the metrics Alloy pushes and the logs Fluent Bit pushes (stacks/addons) ------------------------
 
 resource "scaleway_cockpit_source" "metrics" {
   name           = "${local.name}-metrics"
@@ -70,6 +70,21 @@ resource "scaleway_cockpit_token" "push" {
   scopes {
     write_metrics = true
     write_logs    = false
+  }
+}
+
+resource "scaleway_cockpit_source" "logs" {
+  name           = "${local.name}-logs"
+  type           = "logs"
+  retention_days = 7 # Cockpit's default; longer costs extra
+}
+
+# A token of its own: Fluent Bit and Alloy run in different namespaces.
+resource "scaleway_cockpit_token" "push_logs" {
+  name = "${local.name}-push-logs"
+  scopes {
+    write_metrics = false
+    write_logs    = true
   }
 }
 
@@ -106,6 +121,7 @@ locals {
     "potj-keycloak-db"                = jsonencode(local.db.keycloak)
     "potj-db-ca"                      = module.postgres.ca_certificate
     "cockpit-push-token"              = scaleway_cockpit_token.push.secret_key
+    "cockpit-logs-token"              = scaleway_cockpit_token.push_logs.secret_key
     "postgres-instance-admin"         = jsonencode(module.postgres.instance_admin)
   }
 }

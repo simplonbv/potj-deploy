@@ -191,7 +191,7 @@ resource "kustomization_resource" "keycloak_operator" {
   depends_on = [kubernetes_namespace_v1.keycloak_operator, kustomization_resource.keycloak_operator_crds]
 }
 
-# --- Logs: Loki + Fluent Bit (Haven "log aggregation"; values as haven-container) ---
+# --- Logs: Loki + Fluent Bit (Haven "log aggregation"), and the app's logs to Cockpit ---
 
 resource "helm_release" "loki" {
   name             = "loki"
@@ -236,6 +236,28 @@ resource "helm_release" "loki" {
   })]
 }
 
+# Also to Cockpit: only the application's namespace, as each GB costs money.
+locals {
+  # https://<id>.logs.cockpit.<region>.scw.cloud/loki/api/v1/push
+  cockpit_logs = regex("^https://(?P<host>[^/]+)(?P<uri>/.*)$", var.logs_push_url)
+}
+
+resource "kubectl_manifest" "cockpit_logs_token" {
+  yaml_body = yamlencode({
+    apiVersion = "external-secrets.io/v1"
+    kind       = "ExternalSecret"
+    metadata   = { name = "cockpit-logs-token", namespace = helm_release.loki.namespace }
+    spec = {
+      refreshInterval = "1h"
+      secretStoreRef  = { kind = "ClusterSecretStore", name = "scaleway" }
+      target          = { name = "cockpit-logs-token", creationPolicy = "Owner" }
+      data            = [{ secretKey = "token", remoteRef = { key = "name:cockpit-logs-token" } }]
+    }
+  })
+  wait_for_rollout = false
+  depends_on       = [kubectl_manifest.secret_store]
+}
+
 resource "helm_release" "fluent_bit" {
   name       = "fluent-bit"
   namespace  = helm_release.loki.namespace
@@ -245,6 +267,11 @@ resource "helm_release" "fluent_bit" {
   values = [yamlencode({
     fullnameOverride = "fluent-bit"
     tolerations      = [{ operator = "Exists" }]
+    # Read when Fluent Bit starts: a new token needs a restart of the DaemonSet.
+    env = [{
+      name      = "COCKPIT_LOGS_TOKEN"
+      valueFrom = { secretKeyRef = { name = "cockpit-logs-token", key = "token" } }
+    }]
     config = {
       outputs = <<-EOT
         [OUTPUT]
@@ -257,9 +284,28 @@ resource "helm_release" "fluent_bit" {
             remove_keys            kubernetes,stream
             auto_kubernetes_labels off
             line_format            json
+
+        # The tag ends in <pod>_<namespace>_<container>-<id>.log.
+        [OUTPUT]
+            Name                   loki
+            Match_Regex            ^kube\.var\.log\.containers\.[^_]+_${var.app_namespace}_
+            Host                   ${local.cockpit_logs.host}
+            Port                   443
+            tls                    on
+            tls.verify             on
+            uri                    ${local.cockpit_logs.uri}
+            bearer_token           $${COCKPIT_LOGS_TOKEN}
+            compress               gzip
+            Retry_Limit            10
+            labels                 job=fluent-bit
+            label_keys             $kubernetes['namespace_name'],$kubernetes['pod_name'],$kubernetes['container_name']
+            remove_keys            kubernetes,stream
+            auto_kubernetes_labels off
+            line_format            json
       EOT
     }
   })]
+  depends_on = [kubectl_manifest.cockpit_logs_token]
 }
 
 # --- Metrics: Alloy scrapes gomcp and pushes to Cockpit ---------------------------

@@ -104,3 +104,7 @@ output "postgres" {
 output "metrics_push_url" {
   value = module.platform.metrics_push_url
 }
+
+output "logs_push_url" {
+  value = module.platform.logs_push_url
+}

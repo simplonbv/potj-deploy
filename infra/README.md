@@ -14,8 +14,8 @@ Each stage has its own state, applied in this order:
 
 | Stage | Creates | Needs |
 | --- | --- | --- |
-| `platform` | VPC, Kapsule, PostgreSQL, LB IPs, DNS, TEM, registry, Secret Manager secrets, Cockpit data source | `bootstrap` |
-| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Loki + Fluent Bit, Alloy (metrics), Grafana dashboards, namespace `potj` | `platform` state |
+| `platform` | VPC, Kapsule, PostgreSQL, LB IPs, DNS, TEM, registry, Secret Manager secrets, Cockpit data sources | `bootstrap` |
+| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Loki + Fluent Bit (and logs to Cockpit), Alloy (metrics), Grafana dashboards, namespace `potj` | `platform` state |
 | `apps` | ExternalSecrets, `potj-gateway`, `potj-idm`, `potj` releases, rollout check + `helm test` | `addons`, images in the registry |
 
 Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the

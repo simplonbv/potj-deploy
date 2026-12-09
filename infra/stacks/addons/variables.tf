@@ -31,6 +31,11 @@ variable "metrics_push_url" {
   type        = string
 }
 
+variable "logs_push_url" {
+  description = "Cockpit data source that Fluent Bit pushes the logs of app_namespace to (platform output)."
+  type        = string
+}
+
 variable "app_namespace" {
   type    = string
   default = "potj"

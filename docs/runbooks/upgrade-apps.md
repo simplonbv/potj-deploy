@@ -231,8 +231,9 @@ Then by hand:
 - sign in at `https://www.<domain>/` as a test user of a municipality,
   open a few prompts, and try what the changelog says changed;
 - connect an MCP client to `https://mcp.<domain>/mcp` and call a tool;
-- look in Loki for errors from `potj-web` and `potj-mcp` since the
-  upgrade (`{namespace="potj"} |= "ERROR"`).
+- look for errors from `potj-web` and `potj-mcp` since the upgrade: in
+  Cockpit's Grafana, Explore, data source `potj-<env>-logs`, the query
+  `{kubernetes_namespace_name="potj"} |= "ERROR"` (docs/scaleway.md §4.4).
 
 **Check**: all of the above work. Announce the upgrade in the team
 channel, with the versions.
