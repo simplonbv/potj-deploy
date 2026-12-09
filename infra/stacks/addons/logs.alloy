@@ -1,0 +1,56 @@
+// Grafana Alloy: read the logs of every pod through the Kubernetes API and
+// push them to the cluster's Loki. Those of the application's namespace also
+// go to Cockpit, where every GB is billed (docs/scaleway.md §4.4).
+// A template: OpenTofu fills in the namespace and the push URL (main.tf).
+
+discovery.kubernetes "pods" {
+  role = "pod"
+}
+
+// Only these labels: Loki also takes service_name from container, so
+// Grafana shows each application as a service of its own.
+discovery.relabel "pod_logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+}
+
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.pod_logs.output
+  forward_to = [loki.write.cluster.receiver, loki.relabel.cockpit.receiver]
+}
+
+loki.write "cluster" {
+  endpoint {
+    url = "http://loki.logging.svc:3100/loki/api/v1/push"
+  }
+}
+
+loki.relabel "cockpit" {
+  forward_to = [loki.write.cockpit.receiver]
+
+  rule {
+    source_labels = ["namespace"]
+    regex         = "${app_namespace}"
+    action        = "keep"
+  }
+}
+
+loki.write "cockpit" {
+  endpoint {
+    url = "${push_url}"
+    // Read for every push, so a new token is used without a restart.
+    bearer_token_file = "/etc/cockpit/logs-token"
+  }
+}

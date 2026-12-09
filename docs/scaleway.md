@@ -45,7 +45,7 @@ flowchart TB
 | DNS | — | Scaleway Domains & DNS, records in OpenTofu |
 | Images | ghcr.io | Scaleway Container Registry `nl-ams` (private namespace) |
 | Mail | SMTP relay | Transactional Email (TEM), fr-par only |
-| Logs / metrics | Loki | Loki + Fluent Bit in the cluster (Haven check); Cockpit for Scaleway-side metrics, those of gomcp and the logs of namespace `potj` (§4.4) |
+| Logs / metrics | Loki | Loki in the cluster, filled by Alloy (Haven check); Cockpit for Scaleway-side metrics, those of gomcp and the logs of namespace `potj` (§4.4) |
 
 ## 2. Everything from OpenTofu
 
@@ -57,7 +57,7 @@ charts stay: OpenTofu installs them with the `hashicorp/helm` provider's
 | --- | --- | --- |
 | `bootstrap` | Scaleway projects, IAM applications and policies for CI, state buckets | `scaleway` (applied by a human, rarely) |
 | `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data sources | `scaleway`, `random` |
-| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki + Fluent Bit, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
+| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
 | `apps` | The three releases from `charts/`: `potj-gateway`, then `potj-idm`, then `potj` (`depends_on` gives the order of `dev-up.sh`) | `helm` |
 
 The stages are separate states. The `helm` and `kubernetes` providers can't
@@ -292,18 +292,21 @@ Cockpit also holds the organizations' slugs.
   `scaleway_cockpit_token` deprecated and prefers IAM keys, but IAM has no
   permission set that only allows pushing (December 2026).
 
-Fluent Bit sends every pod's log to Loki in the cluster (14 days), and the
-logs of namespace `potj` (the applications, Keycloak and the setup Jobs)
-also to the Cockpit data source `potj-<env>-logs`, which keeps them for 7
-days. View them in the same Grafana: Explore, data source
-`potj-<env>-logs`, for example
+The same Alloy pod reads every pod's log through the Kubernetes API and
+sends it to Loki in the cluster (14 days). The logs of namespace `potj`
+(the applications, Keycloak and the setup Jobs) also go to the Cockpit data
+source `potj-<env>-logs`, which keeps them for 7 days. View them in the same
+Grafana: Explore, data source `potj-<env>-logs`, for example
 `{namespace="potj", container="mcp"} |= "ERROR"`. The labels are
 `namespace`, `pod` and `container`; Loki names the service after the
 container.
 
-- Fluent Bit has its own token, which can only push logs. It reads the
-  token when it starts: after a new token, restart the DaemonSet
-  (`kubectl -n logging rollout restart daemonset/fluent-bit`).
+- The configuration is `infra/stacks/addons/logs.alloy`. Alloy has a
+  second token, which can only push logs.
+- One Alloy pod reads all logs, so nothing runs on every node and namespace
+  `monitoring` keeps pod security `restricted`. The price is load on the
+  Kubernetes API, which streams the logs; with this cluster's few pods that
+  is small. While Alloy restarts, a few seconds of logs can be missed.
 - Cockpit holds what the logs contain, personal data included, for 7 days.
 - Other namespaces only go to the cluster's Loki. Their volume, such as
   Traefik's, would cost more than it is worth.
@@ -478,7 +481,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
    request.
 3. **Add-ons** — cert-manager, Traefik + GatewayClass, ESO +
    `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator (from
-   `platform/keycloak-operator`), Loki + Fluent Bit, namespace `potj` with
+   `platform/keycloak-operator`), Loki, namespace `potj` with
    pod security `restricted`. Run the Haven Compliancy Checker against
    staging and record which checks fail and why.
 4. **Chart changes** — PostgreSQL 17 locally,
@@ -518,7 +521,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 | CNCF conformance | Kapsule — **verify** with the checker |
 | Node security (AppArmor/SELinux) | Node image — **verify** |
 | metrics-server | Preinstalled |
-| Log aggregation | Loki + Fluent Bit (addons) |
+| Log aggregation | Loki, filled by Alloy (addons) |
 | Automated HTTPS | cert-manager + Let's Encrypt |
 | RWX volumes | File Storage `sfs-standard` |
 

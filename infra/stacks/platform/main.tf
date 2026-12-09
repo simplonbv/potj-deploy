@@ -53,7 +53,7 @@ resource "scaleway_registry_namespace" "images" {
   is_public = false
 }
 
-# --- Cockpit: the metrics Alloy pushes and the logs Fluent Bit pushes (stacks/addons) ------------------------
+# --- Cockpit: the metrics and logs Alloy pushes (stacks/addons) ------------------------
 
 resource "scaleway_cockpit_source" "metrics" {
   name           = "${local.name}-metrics"
@@ -79,7 +79,7 @@ resource "scaleway_cockpit_source" "logs" {
   retention_days = 7 # Cockpit's default; longer costs extra
 }
 
-# A token of its own: Fluent Bit and Alloy run in different namespaces.
+# A token of its own, so that each can be replaced without the other.
 resource "scaleway_cockpit_token" "push_logs" {
   name = "${local.name}-push-logs"
   scopes {

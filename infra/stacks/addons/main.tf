@@ -1,8 +1,8 @@
 # The addons stage (docs/scaleway.md §2): what the charts expect from the
 # cluster. Gateway API CRDs, cert-manager + Let's Encrypt ClusterIssuer,
 # Traefik (GatewayClass traefik behind the reserved LB IPs), External
-# Secrets Operator + ClusterSecretStore, Keycloak operator, Loki + Fluent
-# Bit, Alloy, the Grafana dashboards, and the potj namespace. Providers are configured by the caller.
+# Secrets Operator + ClusterSecretStore, Keycloak operator, Loki, Alloy,
+# the Grafana dashboards, and the potj namespace. Providers are configured by the caller.
 
 terraform {
   required_providers {
@@ -191,7 +191,7 @@ resource "kustomization_resource" "keycloak_operator" {
   depends_on = [kubernetes_namespace_v1.keycloak_operator, kustomization_resource.keycloak_operator_crds]
 }
 
-# --- Logs: Loki + Fluent Bit (Haven "log aggregation"), and the app's logs to Cockpit ---
+# --- Logs: Loki (Haven "log aggregation"); Alloy collects them (below) ---
 
 resource "helm_release" "loki" {
   name             = "loki"
@@ -236,85 +236,19 @@ resource "helm_release" "loki" {
   })]
 }
 
-# Also to Cockpit: only the application's namespace, as each GB costs money.
-locals {
-  # https://<id>.logs.cockpit.<region>.scw.cloud/loki/api/v1/push
-  cockpit_logs = regex("^https://(?P<host>[^/]+)(?P<uri>/.*)$", var.logs_push_url)
-}
-
-resource "kubectl_manifest" "cockpit_logs_token" {
-  yaml_body = yamlencode({
-    apiVersion = "external-secrets.io/v1"
-    kind       = "ExternalSecret"
-    metadata   = { name = "cockpit-logs-token", namespace = helm_release.loki.namespace }
-    spec = {
-      refreshInterval = "1h"
-      secretStoreRef  = { kind = "ClusterSecretStore", name = "scaleway" }
-      target          = { name = "cockpit-logs-token", creationPolicy = "Owner" }
-      data            = [{ secretKey = "token", remoteRef = { key = "name:cockpit-logs-token" } }]
-    }
-  })
-  wait_for_rollout = false
-  depends_on       = [kubectl_manifest.secret_store]
-}
-
-# Labels named namespace, pod and container: Loki also takes service_name
-# from container, so Grafana shows each application as a service of its own.
-resource "helm_release" "fluent_bit" {
-  name       = "fluent-bit"
-  namespace  = helm_release.loki.namespace
-  repository = "https://fluent.github.io/helm-charts"
-  chart      = "fluent-bit"
-  version    = var.chart_versions.fluent_bit
-  values = [yamlencode({
-    fullnameOverride = "fluent-bit"
-    tolerations      = [{ operator = "Exists" }]
-    # Read when Fluent Bit starts: a new token needs a restart of the DaemonSet.
-    env = [{
-      name      = "COCKPIT_LOGS_TOKEN"
-      valueFrom = { secretKeyRef = { name = "cockpit-logs-token", key = "token" } }
-    }]
-    config = {
-      outputs = <<-EOT
-        [OUTPUT]
-            Name                   loki
-            Match                  kube.*
-            Host                   loki
-            Port                   3100
-            labels                 job=fluent-bit, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
-            remove_keys            kubernetes,stream
-            auto_kubernetes_labels off
-            line_format            json
-
-        # The tag ends in <pod>_<namespace>_<container>-<id>.log.
-        [OUTPUT]
-            Name                   loki
-            Match_Regex            ^kube\.var\.log\.containers\.[^_]+_${var.app_namespace}_
-            Host                   ${local.cockpit_logs.host}
-            Port                   443
-            tls                    on
-            tls.verify             on
-            uri                    ${local.cockpit_logs.uri}
-            bearer_token           $${COCKPIT_LOGS_TOKEN}
-            compress               gzip
-            Retry_Limit            10
-            labels                 job=fluent-bit, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
-            remove_keys            kubernetes,stream
-            auto_kubernetes_labels off
-            line_format            json
-      EOT
-    }
-  })]
-  depends_on = [kubectl_manifest.cockpit_logs_token]
-}
-
-# --- Metrics: Alloy scrapes gomcp and pushes to Cockpit ---------------------------
+# --- Alloy: gomcp's metrics to Cockpit, all logs to Loki, potj's also to Cockpit ---
 
 locals {
-  alloy_config = templatefile("${path.module}/metrics.alloy", {
-    app_namespace = var.app_namespace
-    push_url      = var.metrics_push_url
-  })
+  alloy_config = join("\n", [
+    templatefile("${path.module}/metrics.alloy", {
+      app_namespace = var.app_namespace
+      push_url      = var.metrics_push_url
+    }),
+    templatefile("${path.module}/logs.alloy", {
+      app_namespace = var.app_namespace
+      push_url      = var.logs_push_url
+    }),
+  ])
 }
 
 resource "kubernetes_namespace_v1" "monitoring" {
@@ -337,7 +271,10 @@ resource "kubectl_manifest" "cockpit_token" {
       refreshInterval = "1h"
       secretStoreRef  = { kind = "ClusterSecretStore", name = "scaleway" }
       target          = { name = "cockpit-token", creationPolicy = "Owner" }
-      data            = [{ secretKey = "token", remoteRef = { key = "name:cockpit-push-token" } }]
+      data = [
+        { secretKey = "token", remoteRef = { key = "name:cockpit-push-token" } },
+        { secretKey = "logs-token", remoteRef = { key = "name:cockpit-logs-token" } },
+      ]
     }
   })
   wait_for_rollout = false
@@ -352,7 +289,7 @@ resource "helm_release" "alloy" {
   version    = var.chart_versions.alloy
   values = [yamlencode({
     crds = { create = false }
-    # One replica: two would push every sample twice.
+    # One replica: two would push every sample and log line twice.
     controller = {
       type     = "deployment"
       replicas = 1
@@ -384,8 +321,8 @@ resource "helm_release" "alloy" {
         capabilities             = { drop = ["ALL"] }
       }
       resources = {
-        requests = { cpu = "20m", memory = "128Mi" }
-        limits   = { memory = "256Mi" }
+        requests = { cpu = "50m", memory = "192Mi" }
+        limits   = { memory = "512Mi" }
       }
       mounts = {
         extra = [
@@ -394,16 +331,17 @@ resource "helm_release" "alloy" {
         ]
       }
     }
-    # Only finding the pods of the application namespace.
+    # Finding pods and reading their logs, in every namespace; nothing else.
+    # Both lists end up in one ClusterRole; the chart breaks on an empty one.
     rbac = {
-      namespaces = [var.app_namespace]
-      rules      = [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }]
+      rules        = [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }]
+      clusterRules = [{ apiGroups = [""], resources = ["pods/log"], verbs = ["get"] }]
     }
     # Nothing needs to reach Alloy, other than the kubelet's probe.
     service       = { enabled = false }
     networkPolicy = { enabled = true, policyTypes = ["Ingress"], ingress = [] }
   })]
-  depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app]
+  depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app, helm_release.loki]
 }
 
 # --- Dashboards in Cockpit's Grafana ----------------------------------------------

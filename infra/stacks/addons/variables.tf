@@ -32,7 +32,7 @@ variable "metrics_push_url" {
 }
 
 variable "logs_push_url" {
-  description = "Cockpit data source that Fluent Bit pushes the logs of app_namespace to (platform output)."
+  description = "Cockpit data source that Alloy pushes the logs of app_namespace to (platform output)."
   type        = string
 }
 
@@ -48,7 +48,6 @@ variable "chart_versions" {
     traefik          = string
     external_secrets = string
     loki             = string
-    fluent_bit       = string
     alloy            = string
   })
   default = {
@@ -56,7 +55,6 @@ variable "chart_versions" {
     traefik          = "43.0.0"
     external_secrets = "2.15.0"
     loki             = "7.7.0"
-    fluent_bit       = "0.59.0"
     alloy            = "1.16.0"
   }
 }
