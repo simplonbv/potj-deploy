@@ -106,7 +106,7 @@ web:
     KIK_LLM_BASE_URL: ""
     KIK_LLM_MODEL: ""
     KIK_EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
-    OIDC_SCOPES: openid email profile organization
+    OIDC_SCOPES: openid email profile organization prompt:read
     OIDC_PKCE: "yes"
   extraEnv: []
   resources:
