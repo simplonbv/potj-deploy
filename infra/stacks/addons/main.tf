@@ -258,6 +258,8 @@ resource "kubectl_manifest" "cockpit_logs_token" {
   depends_on       = [kubectl_manifest.secret_store]
 }
 
+# Labels named namespace, pod and container: Loki also takes service_name
+# from container, so Grafana shows each application as a service of its own.
 resource "helm_release" "fluent_bit" {
   name       = "fluent-bit"
   namespace  = helm_release.loki.namespace
@@ -279,8 +281,7 @@ resource "helm_release" "fluent_bit" {
             Match                  kube.*
             Host                   loki
             Port                   3100
-            labels                 job=fluent-bit
-            label_keys             $kubernetes['namespace_name'],$kubernetes['pod_name'],$kubernetes['container_name']
+            labels                 job=fluent-bit, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
             remove_keys            kubernetes,stream
             auto_kubernetes_labels off
             line_format            json
@@ -297,8 +298,7 @@ resource "helm_release" "fluent_bit" {
             bearer_token           $${COCKPIT_LOGS_TOKEN}
             compress               gzip
             Retry_Limit            10
-            labels                 job=fluent-bit
-            label_keys             $kubernetes['namespace_name'],$kubernetes['pod_name'],$kubernetes['container_name']
+            labels                 job=fluent-bit, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
             remove_keys            kubernetes,stream
             auto_kubernetes_labels off
             line_format            json

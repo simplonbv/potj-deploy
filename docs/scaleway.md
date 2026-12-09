@@ -297,7 +297,9 @@ logs of namespace `potj` (the applications, Keycloak and the setup Jobs)
 also to the Cockpit data source `potj-<env>-logs`, which keeps them for 7
 days. View them in the same Grafana: Explore, data source
 `potj-<env>-logs`, for example
-`{kubernetes_namespace_name="potj", kubernetes_container_name="mcp"} |= "ERROR"`.
+`{namespace="potj", container="mcp"} |= "ERROR"`. The labels are
+`namespace`, `pod` and `container`; Loki names the service after the
+container.
 
 - Fluent Bit has its own token, which can only push logs. It reads the
   token when it starts: after a new token, restart the DaemonSet
