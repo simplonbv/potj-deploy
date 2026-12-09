@@ -1,8 +1,8 @@
 # The addons stage (docs/scaleway.md §2): what the charts expect from the
 # cluster. Gateway API CRDs, cert-manager + Let's Encrypt ClusterIssuer,
 # Traefik (GatewayClass traefik behind the reserved LB IPs), External
-# Secrets Operator + ClusterSecretStore, Keycloak operator, Loki, Alloy,
-# the Grafana dashboards, and the potj namespace. Providers are configured by the caller.
+# Secrets Operator + ClusterSecretStore, Keycloak operator, Alloy, the
+# Grafana dashboards, and the potj namespace. Providers are configured by the caller.
 
 terraform {
   required_providers {
@@ -191,52 +191,7 @@ resource "kustomization_resource" "keycloak_operator" {
   depends_on = [kubernetes_namespace_v1.keycloak_operator, kustomization_resource.keycloak_operator_crds]
 }
 
-# --- Logs: Loki (Haven "log aggregation"); Alloy collects them (below) ---
-
-resource "helm_release" "loki" {
-  name             = "loki"
-  namespace        = "logging"
-  create_namespace = true
-  repository       = "https://grafana.github.io/helm-charts"
-  chart            = "loki"
-  version          = var.chart_versions.loki
-  values = [yamlencode({
-    fullnameOverride = "loki"
-    deploymentMode   = "SingleBinary"
-    loki = {
-      auth_enabled = false
-      commonConfig = { replication_factor = 1 }
-      storage      = { type = "filesystem" }
-      schemaConfig = {
-        configs = [{
-          from         = "2024-04-01"
-          store        = "tsdb"
-          object_store = "filesystem"
-          schema       = "v13"
-          index        = { prefix = "index_", period = "24h" }
-        }]
-      }
-      limits_config = { retention_period = "336h" }
-      compactor     = { retention_enabled = true, delete_request_store = "filesystem" }
-    }
-    singleBinary = {
-      replicas    = 1
-      persistence = { enabled = true, size = "10Gi", accessModes = ["ReadWriteOnce"] }
-    }
-    read         = { replicas = 0 }
-    write        = { replicas = 0 }
-    backend      = { replicas = 0 }
-    gateway      = { enabled = false }
-    chunksCache  = { enabled = false }
-    resultsCache = { enabled = false }
-    lokiCanary   = { enabled = false }
-    test         = { enabled = false }
-    minio        = { enabled = false }
-    ruler        = { enabled = false }
-  })]
-}
-
-# --- Alloy: gomcp's metrics to Cockpit, all logs to Loki, potj's also to Cockpit ---
+# --- Alloy: gomcp's metrics and every pod's log to Cockpit (also Haven's log aggregation) ---
 
 locals {
   alloy_config = join("\n", [
@@ -245,8 +200,7 @@ locals {
       push_url      = var.metrics_push_url
     }),
     templatefile("${path.module}/logs.alloy", {
-      app_namespace = var.app_namespace
-      push_url      = var.logs_push_url
+      push_url = var.logs_push_url
     }),
   ])
 }
@@ -341,7 +295,7 @@ resource "helm_release" "alloy" {
     service       = { enabled = false }
     networkPolicy = { enabled = true, policyTypes = ["Ingress"], ingress = [] }
   })]
-  depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app, helm_release.loki]
+  depends_on = [kubectl_manifest.cockpit_token, kubernetes_namespace_v1.app]
 }
 
 # --- Dashboards in Cockpit's Grafana ----------------------------------------------

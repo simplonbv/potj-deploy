@@ -32,7 +32,7 @@ variable "metrics_push_url" {
 }
 
 variable "logs_push_url" {
-  description = "Cockpit data source that Alloy pushes the logs of app_namespace to (platform output)."
+  description = "Cockpit data source that Alloy pushes every pod's log to (platform output)."
   type        = string
 }
 
@@ -47,14 +47,12 @@ variable "chart_versions" {
     cert_manager     = string
     traefik          = string
     external_secrets = string
-    loki             = string
     alloy            = string
   })
   default = {
     cert_manager     = "v1.21.3"
     traefik          = "43.0.0"
     external_secrets = "2.15.0"
-    loki             = "7.7.0"
     alloy            = "1.16.0"
   }
 }

@@ -1,7 +1,6 @@
 // Grafana Alloy: read the logs of every pod through the Kubernetes API and
-// push them to the cluster's Loki. Those of the application's namespace also
-// go to Cockpit, where every GB is billed (docs/scaleway.md §4.4).
-// A template: OpenTofu fills in the namespace and the push URL (main.tf).
+// push them to Cockpit, where every GB is billed (docs/scaleway.md §4.4).
+// A template: OpenTofu fills in the push URL (main.tf).
 
 discovery.kubernetes "pods" {
   role = "pod"
@@ -28,23 +27,7 @@ discovery.relabel "pod_logs" {
 
 loki.source.kubernetes "pods" {
   targets    = discovery.relabel.pod_logs.output
-  forward_to = [loki.write.cluster.receiver, loki.relabel.cockpit.receiver]
-}
-
-loki.write "cluster" {
-  endpoint {
-    url = "http://loki.logging.svc:3100/loki/api/v1/push"
-  }
-}
-
-loki.relabel "cockpit" {
   forward_to = [loki.write.cockpit.receiver]
-
-  rule {
-    source_labels = ["namespace"]
-    regex         = "${app_namespace}"
-    action        = "keep"
-  }
 }
 
 loki.write "cockpit" {

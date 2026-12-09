@@ -15,7 +15,7 @@ Each stage has its own state, applied in this order:
 | Stage | Creates | Needs |
 | --- | --- | --- |
 | `platform` | VPC, Kapsule, PostgreSQL, LB IPs, DNS, TEM, registry, Secret Manager secrets, Cockpit data sources | `bootstrap` |
-| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Loki, Alloy (metrics and logs, also to Cockpit), Grafana dashboards, namespace `potj` | `platform` state |
+| `addons` | Gateway API CRDs, cert-manager + Let's Encrypt, Traefik, ESO, Keycloak operator, Alloy (metrics and logs to Cockpit), Grafana dashboards, namespace `potj` | `platform` state |
 | `apps` | ExternalSecrets, `potj-gateway`, `potj-idm`, `potj` releases, rollout check + `helm test` | `addons`, images in the registry |
 
 Requirements: OpenTofu ≥ 1.11, `kubectl` and `helm` on the `PATH` (the
@@ -112,8 +112,8 @@ export KUBECONFIG=~/.kube/potj-staging
 tofu -chdir=infra/envs/staging/apps state rm module.apps.kubectl_manifest.media
 tofu -chdir=infra/envs/staging/apps destroy
 kubectl -n potj delete pvc potj-media
-# Loki's StatefulSet claim outlives its release, and Kapsule does not
-# delete volumes with the cluster.
+# Kapsule does not delete volumes with the cluster: remove any claim
+# that is left.
 tofu -chdir=infra/envs/staging/addons destroy
 kubectl delete pvc --all -A
 tofu -chdir=infra/envs/staging/platform destroy
