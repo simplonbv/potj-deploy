@@ -6,8 +6,20 @@
 municipalities:
   - slug: leiden
     name: Gemeente Leiden
-    active: false
+    active: true
     emailDomains: [leiden.nl]
+    idp:
+      type: oidc
+      issuer: https://login.simplon.biz
+      clientId: "403182494779769335"
+      clientSecretRef: { name: idp-leiden, key: clientSecret }
+      extraScopes: ["urn:zitadel:iam:org:id:403181660801073655"]
+      config:
+        authorizationUrl: https://login.simplon.biz/oauth/v2/authorize
+        tokenUrl: https://login.simplon.biz/oauth/v2/token
+        jwksUrl: https://login.simplon.biz/oauth/v2/keys
+        userInfoUrl: https://login.simplon.biz/oidc/v1/userinfo
+        logoutUrl: https://login.simplon.biz/oidc/v1/end_session
   - slug: nijmegen
     name: Gemeente Nijmegen
     active: false
