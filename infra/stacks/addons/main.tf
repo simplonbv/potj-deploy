@@ -1,8 +1,8 @@
 # The addons stage (docs/scaleway.md §2): what the charts expect from the
 # cluster. Gateway API CRDs, cert-manager + Let's Encrypt ClusterIssuer,
 # Traefik (GatewayClass traefik behind the reserved LB IPs), External
-# Secrets Operator + ClusterSecretStore, Keycloak operator, Loki + Fluent
-# Bit, Alloy, the Grafana dashboards, and the potj namespace. Providers are configured by the caller.
+# Secrets Operator + ClusterSecretStore, Keycloak operator, Alloy, the
+# Grafana dashboards, and the potj namespace. Providers are configured by the caller.
 
 terraform {
   required_providers {
@@ -191,84 +191,18 @@ resource "kustomization_resource" "keycloak_operator" {
   depends_on = [kubernetes_namespace_v1.keycloak_operator, kustomization_resource.keycloak_operator_crds]
 }
 
-# --- Logs: Loki + Fluent Bit (Haven "log aggregation"; values as haven-container) ---
-
-resource "helm_release" "loki" {
-  name             = "loki"
-  namespace        = "logging"
-  create_namespace = true
-  repository       = "https://grafana.github.io/helm-charts"
-  chart            = "loki"
-  version          = var.chart_versions.loki
-  values = [yamlencode({
-    fullnameOverride = "loki"
-    deploymentMode   = "SingleBinary"
-    loki = {
-      auth_enabled = false
-      commonConfig = { replication_factor = 1 }
-      storage      = { type = "filesystem" }
-      schemaConfig = {
-        configs = [{
-          from         = "2024-04-01"
-          store        = "tsdb"
-          object_store = "filesystem"
-          schema       = "v13"
-          index        = { prefix = "index_", period = "24h" }
-        }]
-      }
-      limits_config = { retention_period = "336h" }
-      compactor     = { retention_enabled = true, delete_request_store = "filesystem" }
-    }
-    singleBinary = {
-      replicas    = 1
-      persistence = { enabled = true, size = "10Gi", accessModes = ["ReadWriteOnce"] }
-    }
-    read         = { replicas = 0 }
-    write        = { replicas = 0 }
-    backend      = { replicas = 0 }
-    gateway      = { enabled = false }
-    chunksCache  = { enabled = false }
-    resultsCache = { enabled = false }
-    lokiCanary   = { enabled = false }
-    test         = { enabled = false }
-    minio        = { enabled = false }
-    ruler        = { enabled = false }
-  })]
-}
-
-resource "helm_release" "fluent_bit" {
-  name       = "fluent-bit"
-  namespace  = helm_release.loki.namespace
-  repository = "https://fluent.github.io/helm-charts"
-  chart      = "fluent-bit"
-  version    = var.chart_versions.fluent_bit
-  values = [yamlencode({
-    fullnameOverride = "fluent-bit"
-    tolerations      = [{ operator = "Exists" }]
-    config = {
-      outputs = <<-EOT
-        [OUTPUT]
-            Name                   loki
-            Match                  kube.*
-            Host                   loki
-            Port                   3100
-            labels                 job=fluent-bit
-            label_keys             $kubernetes['namespace_name'],$kubernetes['pod_name'],$kubernetes['container_name']
-            remove_keys            kubernetes,stream
-            auto_kubernetes_labels off
-            line_format            json
-      EOT
-    }
-  })]
-}
-
-# --- Metrics: Alloy scrapes gomcp and pushes to Cockpit ---------------------------
+# --- Alloy: gomcp's metrics and every pod's log to Cockpit (also Haven's log aggregation) ---
 
 locals {
-  alloy_config = templatefile("${path.module}/metrics.alloy", {
-    app_namespace = var.app_namespace
-    push_url      = var.metrics_push_url
-  })
+  alloy_config = join("\n", [
+    templatefile("${path.module}/metrics.alloy", {
+      app_namespace = var.app_namespace
+      push_url      = var.metrics_push_url
+    }),
+    templatefile("${path.module}/logs.alloy", {
+      push_url = var.logs_push_url
+    }),
+  ])
 }
 
 resource "kubernetes_namespace_v1" "monitoring" {
@@ -291,7 +225,10 @@ resource "kubectl_manifest" "cockpit_token" {
       refreshInterval = "1h"
       secretStoreRef  = { kind = "ClusterSecretStore", name = "scaleway" }
       target          = { name = "cockpit-token", creationPolicy = "Owner" }
-      data            = [{ secretKey = "token", remoteRef = { key = "name:cockpit-push-token" } }]
+      data = [
+        { secretKey = "token", remoteRef = { key = "name:cockpit-push-token" } },
+        { secretKey = "logs-token", remoteRef = { key = "name:cockpit-logs-token" } },
+      ]
     }
   })
   wait_for_rollout = false
@@ -306,7 +243,7 @@ resource "helm_release" "alloy" {
   version    = var.chart_versions.alloy
   values = [yamlencode({
     crds = { create = false }
-    # One replica: two would push every sample twice.
+    # One replica: two would push every sample and log line twice.
     controller = {
       type     = "deployment"
       replicas = 1
@@ -338,8 +275,8 @@ resource "helm_release" "alloy" {
         capabilities             = { drop = ["ALL"] }
       }
       resources = {
-        requests = { cpu = "20m", memory = "128Mi" }
-        limits   = { memory = "256Mi" }
+        requests = { cpu = "50m", memory = "192Mi" }
+        limits   = { memory = "512Mi" }
       }
       mounts = {
         extra = [
@@ -348,10 +285,11 @@ resource "helm_release" "alloy" {
         ]
       }
     }
-    # Only finding the pods of the application namespace.
+    # Finding pods and reading their logs, in every namespace; nothing else.
+    # Both lists end up in one ClusterRole; the chart breaks on an empty one.
     rbac = {
-      namespaces = [var.app_namespace]
-      rules      = [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }]
+      rules        = [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }]
+      clusterRules = [{ apiGroups = [""], resources = ["pods/log"], verbs = ["get"] }]
     }
     # Nothing needs to reach Alloy, other than the kubelet's probe.
     service       = { enabled = false }

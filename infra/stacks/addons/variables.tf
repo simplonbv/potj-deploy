@@ -31,6 +31,11 @@ variable "metrics_push_url" {
   type        = string
 }
 
+variable "logs_push_url" {
+  description = "Cockpit data source that Alloy pushes every pod's log to (platform output)."
+  type        = string
+}
+
 variable "app_namespace" {
   type    = string
   default = "potj"
@@ -42,16 +47,12 @@ variable "chart_versions" {
     cert_manager     = string
     traefik          = string
     external_secrets = string
-    loki             = string
-    fluent_bit       = string
     alloy            = string
   })
   default = {
     cert_manager     = "v1.21.3"
     traefik          = "43.0.0"
     external_secrets = "2.15.0"
-    loki             = "7.7.0"
-    fluent_bit       = "0.59.0"
     alloy            = "1.16.0"
   }
 }

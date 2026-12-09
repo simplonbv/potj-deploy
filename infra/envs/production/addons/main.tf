@@ -78,4 +78,5 @@ module "addons" {
   lb_ip_ids        = local.platform.lb_ip_ids
   acme_email       = var.acme_email
   metrics_push_url = local.platform.metrics_push_url
+  logs_push_url    = local.platform.logs_push_url
 }

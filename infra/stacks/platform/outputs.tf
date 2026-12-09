@@ -47,3 +47,7 @@ output "secret_names" {
 output "metrics_push_url" {
   value = scaleway_cockpit_source.metrics.push_url
 }
+
+output "logs_push_url" {
+  value = scaleway_cockpit_source.logs.push_url
+}

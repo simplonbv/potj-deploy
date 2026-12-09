@@ -45,7 +45,7 @@ flowchart TB
 | DNS | — | Scaleway Domains & DNS, records in OpenTofu |
 | Images | ghcr.io | Scaleway Container Registry `nl-ams` (private namespace) |
 | Mail | SMTP relay | Transactional Email (TEM), fr-par only |
-| Logs / metrics | Loki | Loki + Fluent Bit in the cluster (Haven check); Cockpit for Scaleway-side metrics and those of gomcp (§4.4) |
+| Logs / metrics | Loki | Cockpit: Scaleway-side metrics, and Alloy pushes gomcp's metrics and every pod's log (§4.4); Alloy is also the Haven log aggregation |
 
 ## 2. Everything from OpenTofu
 
@@ -56,8 +56,8 @@ charts stay: OpenTofu installs them with the `hashicorp/helm` provider's
 | Stage (own state) | What | Providers |
 | --- | --- | --- |
 | `bootstrap` | Scaleway projects, IAM applications and policies for CI, state buckets | `scaleway` (applied by a human, rarely) |
-| `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data source | `scaleway`, `random` |
-| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Loki + Fluent Bit, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
+| `platform` | VPC, Private Network, Kapsule, pools, PostgreSQL, File Storage, LB IPs, DNS, registry, TEM domain, Secret Manager secrets, Cockpit data sources | `scaleway`, `random` |
+| `addons` | cert-manager, Traefik + GatewayClass, External Secrets Operator + `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator, Alloy, Grafana dashboards, ClusterIssuer, namespace `potj` with pod security `restricted` | `helm`, `kubernetes`, `grafana` |
 | `apps` | The three releases from `charts/`: `potj-gateway`, then `potj-idm`, then `potj` (`depends_on` gives the order of `dev-up.sh`) | `helm` |
 
 The stages are separate states. The `helm` and `kubernetes` providers can't
@@ -244,7 +244,7 @@ resource "scaleway_k8s_pool" "zone" {
 - **Node type**: File Storage's CSI driver is qualified on POP2 and needs at
   least one POP2 pool, so all pools are POP2. The chart requests add up to
   roughly 2.5 vCPU and 6 GB (web ×2, assets ×2, gomcp, Keycloak ×2,
-  Traefik ×2, add-ons, Loki). Three `POP2-2C-8G` nodes (6 vCPU, 24 GB) hold
+  Traefik ×2, add-ons). Three `POP2-2C-8G` nodes (6 vCPU, 24 GB) hold
   that with room to lose a node; the autoscaler adds nodes for peaks. Move
   to `POP2-4C-16G` if load tests show it is needed (§13).
 - `metrics-server` ships with Kapsule (Haven check).
@@ -270,7 +270,7 @@ resource "scaleway_k8s_pool" "zone" {
   zone takes the entry point down until the LB is recreated in another zone
   (documented in the runbook, tested once in staging).
 
-### 4.4 Metrics
+### 4.4 Metrics and logs
 
 Cockpit does not scrape; custom metrics have to be pushed to it. One
 Grafana Alloy pod (namespace `monitoring`, `addons` stage) scrapes port 9464
@@ -291,6 +291,29 @@ Cockpit also holds the organizations' slugs.
 - Alloy has a Cockpit token that can only push metrics. The provider calls
   `scaleway_cockpit_token` deprecated and prefers IAM keys, but IAM has no
   permission set that only allows pushing (December 2026).
+
+The same Alloy pod reads every pod's log through the Kubernetes API and
+sends it to the Cockpit data source `potj-<env>-logs`, which keeps them for
+7 days. There is no log store in the cluster. View them in the same
+Grafana: Explore, data source `potj-<env>-logs`, for example
+`{namespace="potj", container="mcp"} |= "ERROR"`. The labels are
+`namespace`, `pod` and `container`; Loki names the service after the
+container.
+
+- The configuration is `infra/stacks/addons/logs.alloy`. Alloy has a
+  second token, which can only push logs.
+- One Alloy pod reads all logs, so nothing runs on every node and namespace
+  `monitoring` keeps pod security `restricted`. The price is load on the
+  Kubernetes API, which streams the logs; with this cluster's few pods that
+  is small. While Alloy restarts, a few seconds of logs can be missed.
+- Cockpit holds what the logs contain, personal data included, for 7 days.
+- Every namespace is sent, the platform's (Traefik, cert-manager, External
+  Secrets, the operators) included: their logs are what explains a failing
+  certificate, secret or route. Cockpit's usage page shows the volume. If
+  one container turns out too chatty, drop it or its noisy lines in
+  `logs.alloy` before they are sent.
+- Haven's log aggregation check looks for a pod whose name contains a known
+  agent; `alloy` is one of them.
 
 ## 5. Managed PostgreSQL
 
@@ -462,7 +485,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
    request.
 3. **Add-ons** — cert-manager, Traefik + GatewayClass, ESO +
    `ClusterSecretStore` + `ExternalSecret`s, Keycloak operator (from
-   `platform/keycloak-operator`), Loki + Fluent Bit, namespace `potj` with
+   `platform/keycloak-operator`), Alloy, namespace `potj` with
    pod security `restricted`. Run the Haven Compliancy Checker against
    staging and record which checks fail and why.
 4. **Chart changes** — PostgreSQL 17 locally,
@@ -479,7 +502,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
    `e2e.sh` against the staging domain with a test municipality.
 7. **Operations** — backup restore drill (PostgreSQL, File Storage), zone
    failure exercise (drain one pool), alerting via Cockpit (node, LB,
-   database metrics) and Loki, runbook updates in the README.
+   database metrics) and logs, runbook updates in the README.
 8. **Production** — `envs/production` from the same modules, HA
    PostgreSQL + replica, dedicated control plane; apply through a GitHub
    environment with required reviewers; first municipality onboarded with
@@ -502,7 +525,7 @@ and in-flight socket messages, nothing durable. No chart change is needed.
 | CNCF conformance | Kapsule — **verify** with the checker |
 | Node security (AppArmor/SELinux) | Node image — **verify** |
 | metrics-server | Preinstalled |
-| Log aggregation | Loki + Fluent Bit (addons) |
+| Log aggregation | Alloy (addons), logs in Cockpit |
 | Automated HTTPS | cert-manager + Let's Encrypt |
 | RWX volumes | File Storage `sfs-standard` |
 
@@ -557,7 +580,7 @@ redesign.
 | Object Storage, Container Registry, Secret Manager | state, file backups, ~10 GB images, ~25 secrets | ~2 |
 | DNS | External zone for `promptsonthejob.nl` ⁴ | 5.11 |
 | Transactional Email | Free tier | ~0 |
-| Cockpit | Scaleway-side metrics are free; those of gomcp cost €0.15 per million samples ⁶ | ~1–5 |
+| Cockpit | Scaleway-side metrics are free; those of gomcp cost €0.15 per million samples ⁶, the logs of `potj` €0.35 per GB | ~1–5 + logs |
 | **Total** | | **≈ €215** (+ €5 for the staging zone) |
 
 What the MVP profile gives up, compared with §4–§6:
