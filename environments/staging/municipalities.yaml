@@ -20,10 +20,24 @@ municipalities:
         jwksUrl: https://login.simplon.biz/oauth/v2/keys
         userInfoUrl: https://login.simplon.biz/oidc/v1/userinfo
         logoutUrl: https://login.simplon.biz/oidc/v1/end_session
+
   - slug: nijmegen
     name: Gemeente Nijmegen
-    active: false
+    active: true
     emailDomains: [nijmegen.nl]
+    idp:
+      type: oidc
+      issuer: https://login.simplon.biz
+      clientId: "403206920074232311"
+      clientSecretRef: { name: idp-nijmegen, key: clientSecret }
+      extraScopes: ["urn:zitadel:iam:org:id:403205673829007863"]
+      config:
+        authorizationUrl: https://login.simplon.biz/oauth/v2/authorize
+        tokenUrl: https://login.simplon.biz/oauth/v2/token
+        jwksUrl: https://login.simplon.biz/oauth/v2/keys
+        userInfoUrl: https://login.simplon.biz/oidc/v1/userinfo
+        logoutUrl: https://login.simplon.biz/oidc/v1/end_session
+
   - slug: simplon
     name: Simplon
     active: true
@@ -31,8 +45,9 @@ municipalities:
     idp:
       type: oidc
       issuer: https://login.simplon.biz
-      clientId: "402487783786086903"
+      clientId: "403208039399752183"
       clientSecretRef: { name: idp-simplon, key: clientSecret }
+      extraScopes: ["urn:zitadel:iam:org:id:399193091405316592"]
       config:
         authorizationUrl: https://login.simplon.biz/oauth/v2/authorize
         tokenUrl: https://login.simplon.biz/oauth/v2/token
