@@ -15,5 +15,5 @@ settings = {
   pool_max_size = 2
   # Test data only: nothing to protect.
   protect_secrets  = false
-  idp_secret_names = ["idp-simplon"]
+  idp_secret_names = ["idp-leiden", "idp-nijmegen", "idp-simplon"]
 }
