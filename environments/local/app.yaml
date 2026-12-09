@@ -41,9 +41,9 @@ embeddings:
 
 mcp:
   image:
+    # Not published yet: simplonbv/potj-mcp has no release workflow.
     repository: ghcr.io/simplonbv/potj-mcp
-    # 1.4.0 marks its tools read-only, which Kiki needs (ADR-004).
-    tag: "1.4.0"
+    tag: latest
   replicas: 1
   database:
     target: replica
