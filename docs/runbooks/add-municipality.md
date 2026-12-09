@@ -113,6 +113,7 @@ git switch -c municipality-$slug
          issuer: https://login.microsoftonline.com/<tenant ID>/v2.0
          clientId: "<client ID>"   # always quoted: a numeric ID would be rounded
          clientSecretRef: {name: idp-den-haag, key: clientSecret}
+         # extraScopes: [<scope>]  # only if the IdP needs more than openid email profile
          config:
            authorizationUrl: <authorization_endpoint>
            tokenUrl: <token_endpoint>
@@ -130,6 +131,10 @@ git switch -c municipality-$slug
    (Zitadel, for one) put e-mail and names only in the userinfo response,
    and without them the account has no e-mail address, so it is not added
    to the municipality's organization and the app refuses the sign-in.
+   Keycloak asks the IdP for `openid email profile`. When the IdP
+   administrator says the application needs another scope (for one that
+   releases groups or roles, say), add it to `extraScopes` with the exact
+   name they give; it is asked for on top of the three, never instead.
 
 2. Add the secret's name to `idp_secret_names` in the `settings` block of
    `infra/envs/$env/platform/terraform.tfvars`:

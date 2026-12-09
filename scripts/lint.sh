@@ -52,6 +52,18 @@ expect_fail "external mode without replicaHost" charts/prompts-on-the-job \
 expect_fail "an invalid municipality slug" charts/prompts-on-the-job \
   -f environments/local/app.yaml --set 'municipalities[0].slug=Bad_Slug' --set 'municipalities[0].name=x'
 expect_fail "gateway without a GatewayClass" charts/potj-gateway --set domain=example.org
+prod_idm=(charts/potj-idm -f environments/production/idm.example.yaml
+  -f environments/production/municipalities.example.yaml)
+expect_fail "idp.extraScopes that is not a list" "${prod_idm[@]}" \
+  --set 'municipalities[0].idp.extraScopes=groups'
+expect_fail "an idp.extraScopes entry with a space" "${prod_idm[@]}" \
+  --set 'municipalities[0].idp.extraScopes[0]=a b'
+if ! helm template x "${prod_idm[@]}" --set 'municipalities[0].idp.extraScopes[0]=groups' \
+  | grep -q 'defaultScope: openid email profile groups$'; then
+  echo "idp.extraScopes not added to the IdP's defaultScope" >&2
+  exit 1
+fi
+echo "-- adds idp.extraScopes to the IdP's defaultScope"
 
 step "kubeconform (Kubernetes ${k8s_version})"
 schemas="${out}/schemas"
