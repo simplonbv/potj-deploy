@@ -2,3 +2,14 @@
 # infra/stacks/apps.
 keycloak:
   instances: 1
+realm:
+  dcr:
+    # Hosts allowed in redirect URIs of DCR clients. Helm replaces the
+    # chart's list, so it is repeated here. chat.ai.ai-dev.csp-nijmegen.nl
+    # is Nijmegen's agent platform (development).
+    trustedHosts:
+      - localhost
+      - 127.0.0.1
+      - claude.ai
+      - claude.com
+      - chat.ai.ai-dev.csp-nijmegen.nl
