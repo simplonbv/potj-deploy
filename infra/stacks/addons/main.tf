@@ -149,13 +149,6 @@ resource "helm_release" "traefik" {
   depends_on = [kustomization_resource.gateway_api]
 }
 
-removed {
-  from = kubernetes_annotations.traefik_proxy_protocol
-  lifecycle {
-    destroy = false
-  }
-}
-
 # --- External Secrets Operator -------------------------------------------------
 
 resource "helm_release" "external_secrets" {
