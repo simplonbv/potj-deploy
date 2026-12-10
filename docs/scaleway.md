@@ -366,20 +366,13 @@ time, and takes effect as soon as the LB is updated. Not tried yet on a
 cluster:
 
 ```sh
-tofu -chdir=infra/envs/<env>/addons apply -var=lb_proxy_protocol=false
-```
-
-Without OpenTofu at hand:
-
-```sh
 kubectl -n traefik annotate svc traefik service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2-
 ```
 
-The next apply turns it on again; to keep it off, set
-`lb_proxy_protocol = false` in that environment's `terraform.tfvars`.
-Leave the Traefik settings in place. Never undo them while the annotation is
-on, whether with `helm rollback` or by reverting the commit: roll back as
-above first.
+The next apply turns it on again. To keep it off, remove the resource
+`kubernetes_annotations.traefik_proxy_protocol` and apply. Leave the Traefik
+settings in place: never undo them while the annotation is on, whether with
+`helm rollback` or by reverting the commit.
 
 ### 4.4 Metrics and logs
 

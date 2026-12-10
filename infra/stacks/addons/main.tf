@@ -151,7 +151,6 @@ resource "helm_release" "traefik" {
 # around is harmless. So this is not one of the annotations in the release, but
 # set after it has rolled out (docs/scaleway.md §4.3).
 resource "kubernetes_annotations" "traefik_proxy_protocol" {
-  count       = var.lb_proxy_protocol ? 1 : 0
   api_version = "v1"
   kind        = "Service"
   metadata {
