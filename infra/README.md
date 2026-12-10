@@ -168,5 +168,6 @@ Settled on staging (2026-12-04):
 Still open:
 
 - Keycloak with `sslmode=require` until its JDBC URL gets the CA.
-- Client IP behind the load balancer (PROXY protocol) for Keycloak's
-  brute-force detection.
+- Client IP behind the load balancer (PROXY protocol): configured, still to be
+  checked on staging
+  ([docs/scaleway.md](../docs/scaleway.md#client-ip)).

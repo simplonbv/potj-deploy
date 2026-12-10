@@ -13,6 +13,12 @@ variable "acme_email" {
   type = string
 }
 
+variable "lb_proxy_protocol" {
+  description = "Let the load balancer tell Traefik the client's address; false rolls it back (docs/scaleway.md §4.3)."
+  type        = bool
+  default     = true
+}
+
 data "terraform_remote_state" "platform" {
   backend = "s3"
   config = {
@@ -72,11 +78,13 @@ provider "grafana" {
 }
 
 module "addons" {
-  source           = "../../../stacks/addons"
-  project_id       = local.platform.project_id
-  lb_zone          = local.platform.lb_zone
-  lb_ip_ids        = local.platform.lb_ip_ids
-  acme_email       = var.acme_email
-  metrics_push_url = local.platform.metrics_push_url
-  logs_push_url    = local.platform.logs_push_url
+  source               = "../../../stacks/addons"
+  project_id           = local.platform.project_id
+  lb_zone              = local.platform.lb_zone
+  lb_ip_ids            = local.platform.lb_ip_ids
+  private_network_cidr = local.platform.private_network_cidr
+  lb_proxy_protocol    = var.lb_proxy_protocol
+  acme_email           = var.acme_email
+  metrics_push_url     = local.platform.metrics_push_url
+  logs_push_url        = local.platform.logs_push_url
 }

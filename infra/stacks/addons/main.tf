@@ -81,6 +81,19 @@ resource "kubectl_manifest" "letsencrypt" {
 
 # --- Traefik -----------------------------------------------------------------------
 
+locals {
+  traefik_entrypoint = {
+    # Read the client's address from the load balancer's PROXY protocol
+    # header; from any other peer the header is ignored. The load balancer and
+    # the nodes are in the Private Network, pods are not.
+    # forwardedHeaders.trustedIPs stays empty, so Traefik drops the
+    # X-Forwarded-* headers clients send.
+    proxyProtocol = { trustedIPs = [var.private_network_cidr] }
+    # Long enough for the load balancer to notice that a node lost its Traefik.
+    transport = { lifeCycle = { requestAcceptGraceTimeout = "15s" } }
+  }
+}
+
 resource "helm_release" "traefik" {
   name             = "traefik"
   namespace        = "traefik"
@@ -106,17 +119,48 @@ resource "helm_release" "traefik" {
     }
     gatewayClass = { enabled = true, name = "traefik" }
     gateway      = { enabled = false }
+    ports = {
+      web       = local.traefik_entrypoint
+      websecure = local.traefik_entrypoint
+    }
     service = {
       annotations = {
         "service.beta.kubernetes.io/scw-loadbalancer-zone"              = var.lb_zone
         "service.beta.kubernetes.io/scw-loadbalancer-type"              = "LB-S"
         "service.beta.kubernetes.io/scw-loadbalancer-ip-ids"            = join(",", var.lb_ip_ids)
         "service.beta.kubernetes.io/scw-loadbalancer-flexible-ip-types" = "ipv4,ipv6"
+        # Only send traffic to nodes that run Traefik (externalTrafficPolicy).
+        "service.beta.kubernetes.io/scw-loadbalancer-health-check-from-service" = "true"
+        "service.beta.kubernetes.io/scw-loadbalancer-health-check-delay"        = "2s"
+        "service.beta.kubernetes.io/scw-loadbalancer-health-check-max-retries"  = "2"
       }
-      spec = { type = "LoadBalancer", ipFamilyPolicy = "PreferDualStack" }
+      spec = {
+        type           = "LoadBalancer"
+        ipFamilyPolicy = "PreferDualStack"
+        # Cluster can replace the load balancer's address with one that
+        # Traefik does not trust.
+        externalTrafficPolicy = "Local"
+      }
     }
   })]
   depends_on = [kustomization_resource.gateway_api]
+}
+
+# The load balancer may only send the PROXY protocol header once every Traefik
+# pod understands it: a Traefik that does not breaks all traffic. The other way
+# around is harmless. So this is not one of the annotations in the release, but
+# set after it has rolled out (docs/scaleway.md §4.3).
+resource "kubernetes_annotations" "traefik_proxy_protocol" {
+  count       = var.lb_proxy_protocol ? 1 : 0
+  api_version = "v1"
+  kind        = "Service"
+  metadata {
+    name      = helm_release.traefik.name
+    namespace = helm_release.traefik.namespace
+  }
+  annotations = {
+    "service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2" = "true"
+  }
 }
 
 # --- External Secrets Operator -------------------------------------------------

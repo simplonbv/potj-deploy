@@ -16,6 +16,17 @@ variable "lb_ip_ids" {
   type        = list(string)
 }
 
+variable "lb_proxy_protocol" {
+  description = "Let the load balancer tell Traefik the client's address (PROXY protocol)."
+  type        = bool
+  default     = true
+}
+
+variable "private_network_cidr" {
+  description = "IPv4 subnet of the Private Network, where the load balancer connects from (platform output)."
+  type        = string
+}
+
 variable "acme_email" {
   description = "Let's Encrypt account e-mail (expiry notices)."
   type        = string
