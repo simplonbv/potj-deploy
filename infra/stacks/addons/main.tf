@@ -129,6 +129,9 @@ resource "helm_release" "traefik" {
         "service.beta.kubernetes.io/scw-loadbalancer-type"              = "LB-S"
         "service.beta.kubernetes.io/scw-loadbalancer-ip-ids"            = join(",", var.lb_ip_ids)
         "service.beta.kubernetes.io/scw-loadbalancer-flexible-ip-types" = "ipv4,ipv6"
+        # Tell Traefik the client's address. Without proxyProtocol in
+        # traefik_entrypoint this breaks all traffic.
+        "service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2" = "true"
         # Only send traffic to nodes that run Traefik (externalTrafficPolicy).
         "service.beta.kubernetes.io/scw-loadbalancer-health-check-from-service" = "true"
         "service.beta.kubernetes.io/scw-loadbalancer-health-check-delay"        = "2s"
@@ -146,19 +149,10 @@ resource "helm_release" "traefik" {
   depends_on = [kustomization_resource.gateway_api]
 }
 
-# The load balancer may only send the PROXY protocol header once every Traefik
-# pod understands it: a Traefik that does not breaks all traffic. The other way
-# around is harmless. So this is not one of the annotations in the release, but
-# set after it has rolled out (docs/scaleway.md §4.3).
-resource "kubernetes_annotations" "traefik_proxy_protocol" {
-  api_version = "v1"
-  kind        = "Service"
-  metadata {
-    name      = helm_release.traefik.name
-    namespace = helm_release.traefik.namespace
-  }
-  annotations = {
-    "service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2" = "true"
+removed {
+  from = kubernetes_annotations.traefik_proxy_protocol
+  lifecycle {
+    destroy = false
   }
 }
 

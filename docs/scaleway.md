@@ -307,17 +307,11 @@ Traefik has no `proxyProtocol` setting. Every request is then a
 | yes | has `trustedIPs`, without the LB | Works, `X-Forwarded-For` has the LB's address |
 | yes | no `proxyProtocol` setting | **All traffic fails** |
 
-So the annotation is a resource of its own,
-`kubernetes_annotations.traefik_proxy_protocol`, which OpenTofu adds after
-Traefik has rolled out.
+So on a running cluster, turn it on in Traefik before the load balancer.
 
-**Roll out**, on staging first:
+**Check it** after the `addons` and `apps` stages:
 
-1. Apply the `addons` stage. New connections failed for 2 seconds on
-   staging, while the LB was reconfigured. Production has nodes without
-   Traefik: expect some failing connections for up to a minute there, until
-   the LB has the new health check.
-2. Check that both sides are set, and that the site works over IPv4 and
+1. Check that both sides are set, and that the site works over IPv4 and
    IPv6:
 
    ```sh
@@ -328,7 +322,7 @@ Traefik has rolled out.
    ```
 
    Then sign in, which makes the web pods call `auth.<domain>`.
-3. Check the client IP. Keycloak logs it for a request with an unknown
+2. Check the client IP. Keycloak logs it for a request with an unknown
    client, so this needs no account:
 
    ```sh
@@ -351,7 +345,7 @@ Traefik has rolled out.
    | In the Private Network (`172.16.0.0/22`) | The LB does not send the header: look for the annotation on the Service |
    | Another internal address | Traefik does not trust the address the LB connects from |
 
-4. Check an HTTP-01 challenge from inside the cluster. This follows the
+3. Check an HTTP-01 challenge from inside the cluster. This follows the
    route of cert-manager's own check and must give a `301`:
 
    ```sh
@@ -361,7 +355,7 @@ Traefik has rolled out.
 
    The next renewal is the full check: `kubectl -n potj get certificate`.
 
-**Roll back** by having the LB stop sending the header. This is safe at any
+**Turn it off** by having the LB stop sending the header. This is safe at any
 time, and takes effect as soon as the LB is updated. Not tried yet on a
 cluster:
 
@@ -369,10 +363,9 @@ cluster:
 kubectl -n traefik annotate svc traefik service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2-
 ```
 
-The next apply turns it on again. To keep it off, remove the resource
-`kubernetes_annotations.traefik_proxy_protocol` and apply. Leave the Traefik
-settings in place: never undo them while the annotation is on, whether with
-`helm rollback` or by reverting the commit.
+A later upgrade of the Traefik release can turn it on again. To keep it
+off, also remove the annotation from `infra/stacks/addons/main.tf`, and
+leave the Traefik settings in place.
 
 ### 4.4 Metrics and logs
 
