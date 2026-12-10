@@ -103,7 +103,9 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
   organization mapper is single valued, without attributes or ids).
   Consumers refuse any other shape.
 - Client scope `prompt:read` (optional scope) with an audience mapper adding
-  `prompt-gallery-api` to access tokens.
+  `prompt-gallery-api` to access tokens. The web client requests it at
+  sign-in (`OIDC_SCOPES`), so Kiki can forward the user's access token to
+  the MCP server (ADR-004).
 - Local test client `potj-mcp-test`: public, direct access grants on, scopes
   `prompt:read organization` — local realm only, for automated checks.
 - Local test users: `alice@leiden.test` (organization `leiden`),
