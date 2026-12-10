@@ -56,6 +56,9 @@ spec:
               value: {{ $m.audience | quote }}
             - name: URL
               value: {{ include "potj.mcpUrl" . | quote }}
+            # Base of the links to prompts in the prompt_get output.
+            - name: WEB_URL
+              value: {{ include "potj.wwwUrl" . | quote }}
             - name: TRANSPORT
               value: sse
             - name: PORT
