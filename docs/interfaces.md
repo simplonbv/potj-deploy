@@ -114,9 +114,10 @@ idempotent. Hub schema name: `org_` + slug with `-` → `_`.
 ## MCP server (gomcp)
 
 Environment: `DSN` (`postgresql://`), `ISSUER`, `AUDIENCE`
-(`prompt-gallery-api`), `URL` (`https://mcp.<domain>/`), `TRANSPORT=sse`,
-`PORT=8000`, `METRICS_PORT=9464`, optional `SSL_CERT_FILE` and
-`PROMPTS_EMBEDDING_URL` (as for the app).
+(`prompt-gallery-api`), `URL` (`https://mcp.<domain>/`), `WEB_URL`
+(`https://www.<domain>`, the base of the `link` of `prompt_get`),
+`TRANSPORT=sse`, `PORT=8000`, `METRICS_PORT=9464`, optional `SSL_CERT_FILE`
+and `PROMPTS_EMBEDDING_URL` (as for the app).
 
 HTTP: `GET /healthz` → 200 without DB; `GET /readyz` → 200 when the DB
 answers a ping. `/mcp` and `/.well-known/oauth-protected-resource` as now.
