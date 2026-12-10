@@ -262,7 +262,7 @@ resource "scaleway_k8s_pool" "zone" {
   headers) is tested before production.
 - The LB passes the client IP to Traefik with PROXY protocol v2, and Traefik
   puts it in `X-Forwarded-For` for daphne, Keycloak and gomcp: see
-  [Client IP](#client-ip). **Verify**: not yet checked on a cluster.
+  [Client IP](#client-ip). Checked on staging on 2026-12-10.
 - `potj-gateway` is installed per installation with
   `gatewayClassName: traefik`, `listeners.httpsPort: 443` — this closes
   plan.md open question 1.
@@ -285,9 +285,11 @@ resource "scaleway_k8s_pool" "zone" {
   own `X-Forwarded-For`.
 - **Callers inside the cluster:** the web and gomcp pods call
   `auth.<domain>`, and cert-manager checks an HTTP-01 challenge before Let's
-  Encrypt does. Some of these can skip the LB and arrive without a PROXY
-  header; Traefik accepts that. So Scaleway's `…-use-hostname` annotation,
-  for ingress controllers that insist on the header, is not needed.
+  Encrypt does. With PROXY protocol on, Scaleway sets the Service's `ipMode`
+  to `Proxy`, so these go through the LB and the applications see the node's
+  public address. A caller that skips the LB has no PROXY header; Traefik
+  accepts that. So Scaleway's `…-use-hostname` annotation, for ingress
+  controllers that insist on the header, is not needed.
 - **`Local` needs a health check:** only nodes running Traefik accept
   traffic. The LB asks each node every 2 seconds and stops using it after 2
   failures (`…-health-check-*`). Traefik accepts connections for 15 seconds
@@ -311,9 +313,10 @@ Traefik has rolled out.
 
 **Roll out**, on staging first:
 
-1. Apply the `addons` stage. Production has nodes without Traefik: expect
-   some failing connections for up to a minute, until the LB has the new
-   health check.
+1. Apply the `addons` stage. New connections failed for 2 seconds on
+   staging, while the LB was reconfigured. Production has nodes without
+   Traefik: expect some failing connections for up to a minute there, until
+   the LB has the new health check.
 2. Check that both sides are set, and that the site works over IPv4 and
    IPv6:
 
@@ -325,8 +328,16 @@ Traefik has rolled out.
    ```
 
    Then sign in, which makes the web pods call `auth.<domain>`.
-3. Check the client IP. Call a tool of the MCP server and look at the `ip`
-   field of its log, in a gomcp release that has it (after 1.5.0):
+3. Check the client IP. Keycloak logs it for a request with an unknown
+   client, so this needs no account:
+
+   ```sh
+   curl -sS -o /dev/null 'https://auth.<domain>/realms/potj/protocol/openid-connect/auth?response_type=code&client_id=client-ip-test'
+   kubectl -n potj logs -l app=keycloak --since=2m | grep client-ip-test
+   ```
+
+   For gomcp, call a tool of the MCP server and look at the `ip` field of
+   its log, in a release that has it (after 1.5.0):
 
    ```sh
    kubectl -n potj logs deploy/potj-mcp --since=10m | grep '"ip"'
@@ -334,18 +345,11 @@ Traefik has rolled out.
 
    Or in Cockpit: `{namespace="potj", container="mcp"} | json | ip != ""`.
 
-   | `ip` | Meaning |
+   | `ipAddress` or `ip` | Meaning |
    | --- | --- |
    | Your own public address | It works |
    | In the Private Network (`172.16.0.0/22`) | The LB does not send the header: look for the annotation on the Service |
    | Another internal address | Traefik does not trust the address the LB connects from |
-
-   Without that gomcp release: sign in with a wrong password and look at
-   `ipAddress` in Keycloak's log.
-
-   ```sh
-   kubectl -n potj logs -l app=keycloak --since=10m | grep LOGIN_ERROR
-   ```
 
 4. Check an HTTP-01 challenge from inside the cluster. This follows the
    route of cert-manager's own check and must give a `301`:
@@ -358,7 +362,8 @@ Traefik has rolled out.
    The next renewal is the full check: `kubectl -n potj get certificate`.
 
 **Roll back** by having the LB stop sending the header. This is safe at any
-time, and takes effect as soon as the LB is updated:
+time, and takes effect as soon as the LB is updated. Not tried yet on a
+cluster:
 
 ```sh
 tofu -chdir=infra/envs/<env>/addons apply -var=lb_proxy_protocol=false
