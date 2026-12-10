@@ -260,15 +260,112 @@ resource "scaleway_k8s_pool" "zone" {
   Envoy Gateway because it is what local and CI already run, so the
   Gateway's behaviour (timeouts on MCP streams, WebSockets, forwarded
   headers) is tested before production.
-- The LB uses PROXY protocol or the forwarded headers Traefik trusts, so
-  daphne and Keycloak see the client IP (needed for Keycloak brute-force
-  detection).
+- The LB passes the client IP to Traefik with PROXY protocol v2, and Traefik
+  puts it in `X-Forwarded-For` for daphne, Keycloak and gomcp: see
+  [Client IP](#client-ip). Checked on staging on 2026-12-10.
 - `potj-gateway` is installed per installation with
   `gatewayClassName: traefik`, `listeners.httpsPort: 443` — this closes
   plan.md open question 1.
 - Haven needs **multi-AZ** LB; the Scaleway LB is zonal. A failure of its
   zone takes the entry point down until the LB is recreated in another zone
   (documented in the runbook, tested once in staging).
+
+#### Client IP
+
+| Side | Setting (`infra/stacks/addons/main.tf`) |
+| --- | --- |
+| Load balancer | Annotation `…/scw-loadbalancer-proxy-protocol-v2: "true"` on the Service: sends the PROXY header, for all ports |
+| Service | `externalTrafficPolicy: Local`: Traefik sees the address the LB connects from. With `Cluster` it can be replaced by a node's or an internal address |
+| Traefik | `proxyProtocol.trustedIPs` on `web` and `websecure`: the Private Network's subnet |
+
+- **Who is trusted:** the LB gets its private address from the subnet when
+  it is attached, and another one when it is recreated, so Traefik trusts
+  the whole subnet. The nodes are in it too; pods are not.
+  `forwardedHeaders.trustedIPs` stays empty, so a client cannot supply its
+  own `X-Forwarded-For`.
+- **Callers inside the cluster:** the web and gomcp pods call
+  `auth.<domain>`, and cert-manager checks an HTTP-01 challenge before Let's
+  Encrypt does. With PROXY protocol on, Scaleway sets the Service's `ipMode`
+  to `Proxy`, so these go through the LB and the applications see the node's
+  public address. A caller that skips the LB has no PROXY header; Traefik
+  accepts that. So Scaleway's `…-use-hostname` annotation, for ingress
+  controllers that insist on the header, is not needed.
+- **`Local` needs a health check:** only nodes running Traefik accept
+  traffic. The LB asks each node every 2 seconds and stops using it after 2
+  failures (`…-health-check-*`). Traefik accepts connections for 15 seconds
+  after it is told to stop, so the LB notices in time.
+
+Only one combination breaks all traffic: the LB sends the header and
+Traefik has no `proxyProtocol` setting. Every request is then a
+`400 Bad Request` or a TLS error. The others only lose the client IP
+(tested with Traefik 3.8.0):
+
+| LB sends the header | Traefik | Result |
+| --- | --- | --- |
+| no | any | Works, `X-Forwarded-For` has the LB's address |
+| yes | trusts the LB | Works, `X-Forwarded-For` has the client's address |
+| yes | has `trustedIPs`, without the LB | Works, `X-Forwarded-For` has the LB's address |
+| yes | no `proxyProtocol` setting | **All traffic fails** |
+
+So on a running cluster, turn it on in Traefik before the load balancer.
+
+**Check it** after the `addons` and `apps` stages:
+
+1. Check that both sides are set, and that the site works over IPv4 and
+   IPv6:
+
+   ```sh
+   kubectl -n traefik rollout status deploy/traefik
+   kubectl -n traefik get svc traefik -o yaml | grep -E 'proxy-protocol|externalTrafficPolicy'
+   curl -4 -sSI https://www.<domain> | head -1
+   curl -6 -sSI https://www.<domain> | head -1
+   ```
+
+   Then sign in, which makes the web pods call `auth.<domain>`.
+2. Check the client IP. Keycloak logs it for a request with an unknown
+   client, so this needs no account:
+
+   ```sh
+   curl -sS -o /dev/null 'https://auth.<domain>/realms/potj/protocol/openid-connect/auth?response_type=code&client_id=client-ip-test'
+   kubectl -n potj logs -l app=keycloak --since=2m | grep client-ip-test
+   ```
+
+   For gomcp, call a tool of the MCP server and look at the `ip` field of
+   its log, in a release that has it (after 1.5.0):
+
+   ```sh
+   kubectl -n potj logs deploy/potj-mcp --since=10m | grep '"ip"'
+   ```
+
+   Or in Cockpit: `{namespace="potj", container="mcp"} | json | ip != ""`.
+
+   | `ipAddress` or `ip` | Meaning |
+   | --- | --- |
+   | Your own public address | It works |
+   | In the Private Network (`172.16.0.0/22`) | The LB does not send the header: look for the annotation on the Service |
+   | Another internal address | Traefik does not trust the address the LB connects from |
+
+3. Check an HTTP-01 challenge from inside the cluster. This follows the
+   route of cert-manager's own check and must give a `301`:
+
+   ```sh
+   kubectl run curl -n default --rm -it --restart=Never --image=curlimages/curl -- \
+     -sSI http://www.<domain>/.well-known/acme-challenge/test
+   ```
+
+   The next renewal is the full check: `kubectl -n potj get certificate`.
+
+**Turn it off** by having the LB stop sending the header. This is safe at any
+time, and takes effect as soon as the LB is updated. Not tried yet on a
+cluster:
+
+```sh
+kubectl -n traefik annotate svc traefik service.beta.kubernetes.io/scw-loadbalancer-proxy-protocol-v2-
+```
+
+A later upgrade of the Traefik release can turn it on again. To keep it
+off, also remove the annotation from `infra/stacks/addons/main.tf`, and
+leave the Traefik settings in place.
 
 ### 4.4 Metrics and logs
 

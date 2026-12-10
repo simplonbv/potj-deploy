@@ -72,11 +72,12 @@ provider "grafana" {
 }
 
 module "addons" {
-  source           = "../../../stacks/addons"
-  project_id       = local.platform.project_id
-  lb_zone          = local.platform.lb_zone
-  lb_ip_ids        = local.platform.lb_ip_ids
-  acme_email       = var.acme_email
-  metrics_push_url = local.platform.metrics_push_url
-  logs_push_url    = local.platform.logs_push_url
+  source               = "../../../stacks/addons"
+  project_id           = local.platform.project_id
+  lb_zone              = local.platform.lb_zone
+  lb_ip_ids            = local.platform.lb_ip_ids
+  private_network_cidr = local.platform.private_network_cidr
+  acme_email           = var.acme_email
+  metrics_push_url     = local.platform.metrics_push_url
+  logs_push_url        = local.platform.logs_push_url
 }
